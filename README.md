@@ -28,7 +28,7 @@ Appointment booking and patient enrollment system for the City Health Office (CH
 - **Database:** MySQL 8.0 via `mysql2/promise`
 - **QR:** `qrcode.react` for generation, `html5-qrcode` for scanning
 - **Testing:** Vitest (unit/mocked) and Vitest against a real MySQL test database
-- **Deployment:** Node.js on Rocky Linux 9.6 behind Nginx, with MySQL 8.0.43
+- **Deployment:** Node.js on Rocky Linux 9.9 behind Nginx, with MySQL 8.0.43
 
 ## Requirements
 
@@ -239,7 +239,7 @@ skipped integration run is not a passed integration run; see
 
 ## Deployment
 
-The target environment is MICT-managed Rocky Linux 9.6 with MySQL 8.0.43. Follow
+The target environment is MICT-managed Rocky Linux 9.9 with MySQL 8.0.43. Follow
 [`docs/MICT_DEPLOYMENT.md`](docs/MICT_DEPLOYMENT.md) for the full procedure, systemd and Nginx
 templates, SELinux/firewall notes, and the list of actions MICT must perform.
 
@@ -262,7 +262,7 @@ cho-appointment-system/
 ├── docs/
 │   ├── DATABASE.md                 # Schema, integrity, pooling, permissions, backup
 │   ├── DATABASE_MIGRATION.md       # Migration rules and production procedure
-│   ├── MICT_DEPLOYMENT.md          # Rocky Linux 9.6 / MySQL 8.0.43 deployment guide
+│   ├── MICT_DEPLOYMENT.md          # Rocky Linux 9.9 / MySQL 8.0.43 deployment guide
 │   ├── SECURITY.md                 # Security assessment and hardening report
 │   └── PRIVACY_POLICY_REVIEW.md     # Policy vs. actual data collection review
 ├── scripts/
