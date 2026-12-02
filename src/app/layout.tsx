@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { Inter } from "next/font/google";
 import "./globals.css";
@@ -18,9 +17,9 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_APP_URL ||
       "https://cho-appointment-services.bacolodcity.gov.ph",
   ),
-  title: "CHO Laboratory Appointment System - Bacolod City Health Office",
+  title: "CHO City Health Appointment System - Bacolod City Health Office",
   description:
-    "Book laboratory appointments online with the City Health Office Bacolod. Schedule your visit, manage enrollment records, and access healthcare services efficiently.",
+    "Book a City Health Office appointment in Bacolod. Choose a date and service, complete your patient record, and keep your QR confirmation for your visit.",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -36,20 +35,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <HydrationPing />
         <Navigation />
         <main className="flex-1">{children}</main>
-        <footer className="border-t border-slate-200/80 bg-white/70 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-center sm:flex-row sm:px-6 sm:text-left">
-            <p className="text-xs font-medium text-slate-500">
-              <span className="font-bold text-slate-700">CHO Bacolod</span> · City
-              Health Office · Monday–Friday, from 8:00 AM
+        <footer className="border-t border-slate-300/70">
+          <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 py-6 text-center text-xs text-slate-500 sm:flex-row sm:px-6 sm:text-left">
+            <p>
+              <span className="font-medium text-slate-800">CHO Bacolod</span> · City Health
+              Office · Monday–Friday, 8:00 AM onwards
             </p>
-            <div className="flex flex-col items-center gap-1 text-xs text-slate-400 sm:flex-row sm:gap-3">
+            <div className="flex flex-col items-center gap-1 sm:flex-row sm:gap-4">
               <PrivacyPolicyLink variant="muted" className="text-xs" />
-              <span aria-hidden className="hidden sm:inline">·</span>
-              <Link href="/privacy" className="font-semibold hover:text-emerald-700">
-                Privacy Notice
-              </Link>
-              <span aria-hidden className="hidden sm:inline">·</span>
-              <span>Bring a valid ID and your QR confirmation on your visit.</span>
             </div>
           </div>
         </footer>

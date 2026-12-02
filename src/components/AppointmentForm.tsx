@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { AlertTriangle, CheckCircle, Clock } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import Image from 'next/image'
+import { AlertTriangle, ArrowRight, CheckCircle } from 'lucide-react'
 import DatePicker from './DatePicker'
 import ServiceSelector from './ServiceSelector'
 import EnrollmentModal, { type EnrollmentData } from './EnrollmentModal'
@@ -9,6 +10,17 @@ import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { getServiceDefinition, getServiceName } from '@/constants/services'
 import PrivacyPolicyLink from '@/components/PrivacyPolicyLink'
 import TurnstileWidget from '@/components/TurnstileWidget'
+import { scrollFieldIntoView } from '@/lib/formErrorFocus'
+
+const HERO_IMAGES = [
+  '/hero/hero-01-health-center.jpg',
+  '/hero/hero-02-facade.jpg',
+  '/hero/hero-03-session.jpg',
+  '/hero/hero-04-campaign.jpg',
+] as const
+
+const HERO_INTERVAL_MS = 4000
+const HERO_TRANSITION_MS = 1500
 
 export default function AppointmentForm() {
   const [step, setStep] = useState(1)
@@ -28,6 +40,28 @@ export default function AppointmentForm() {
   const [loadedDate, setLoadedDate] = useState<string | null>(null)
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
   const [turnstileResetKey, setTurnstileResetKey] = useState(0)
+  const [heroIndex, setHeroIndex] = useState(0)
+  const [heroPrev, setHeroPrev] = useState<number | null>(null)
+  const [heroPaused, setHeroPaused] = useState(false)
+  const heroIndexRef = useRef(0)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const reduceMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduceMotion || heroPaused) return
+
+    const timer = window.setInterval(() => {
+      const current = heroIndexRef.current
+      const next = (current + 1) % HERO_IMAGES.length
+      heroIndexRef.current = next
+      setHeroPrev(current)
+      setHeroIndex(next)
+    }, HERO_INTERVAL_MS)
+
+    return () => window.clearInterval(timer)
+  }, [heroPaused])
 
   // Enrollment data (single source of truth for patient info)
   const [enrollmentData, setEnrollmentData] = useState<EnrollmentData | null>(null)
@@ -82,27 +116,43 @@ export default function AppointmentForm() {
 
   const availabilityLoading = selectedDate !== null && loadedDate !== selectedDate
 
-  const validateStep1 = () => {
+  const validateStep1 = (): string | null => {
     if (!selectedDate) {
       setError('Please select an appointment date')
-      return false
+      return '#appointment-date'
     }
     if (!selectedService) {
       setError('Please select a service')
-      return false
+      return '#service-selector button[aria-pressed]:not([disabled])'
     }
     if (selectedService === 'prenatal' && !selectedTime) {
       setError('Please select an AM or PM time slot for Pre-Natal Checkup')
-      return false
+      return '#prenatal-time-slot button:not([disabled])'
     }
     setError(null)
-    return true
+    return null
+  }
+
+  const focusStepOneControl = (selector: string) => {
+    window.setTimeout(() => {
+      const control =
+        document.querySelector<HTMLElement>(selector) ??
+        document.querySelector<HTMLElement>('#service-selector')
+
+      if (!control) return
+      scrollFieldIntoView(control)
+      control.focus({ preventScroll: true })
+    }, 0)
   }
 
   const handleNext = () => {
-    if (step === 1 && validateStep1()) {
-      setStep(2)
+    if (step !== 1) return
+    const invalidSelector = validateStep1()
+    if (invalidSelector) {
+      focusStepOneControl(invalidSelector)
+      return
     }
+    setStep(2)
   }
 
   const handleEnrollmentSave = async (data: EnrollmentData): Promise<boolean> => {
@@ -308,75 +358,131 @@ export default function AppointmentForm() {
 
   return (
     <div className="min-h-screen px-4 py-8 sm:px-6 sm:py-12">
-      <div className="mx-auto max-w-4xl">
-        {/* Hero */}
-        <div className="cho-animate-in relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 p-6 text-white shadow-xl shadow-emerald-900/20 sm:p-9">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl"
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -bottom-28 -left-16 h-72 w-72 rounded-full bg-teal-300/20 blur-2xl"
-          />
-          <div className="relative">
-            <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-50 ring-1 ring-white/25">
-              <Clock className="h-3.5 w-3.5" />
+      <div className="mx-auto max-w-5xl">
+        {/* Official masthead */}
+        <div
+          className="cho-animate-in relative mb-8 overflow-hidden rounded-lg border border-emerald-700/60 bg-emerald-900 text-center text-white"
+          onMouseEnter={() => setHeroPaused(true)}
+          onMouseLeave={() => setHeroPaused(false)}
+          onFocusCapture={() => setHeroPaused(true)}
+          onBlurCapture={event => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setHeroPaused(false)
+            }
+          }}
+        >
+          <div aria-hidden className="absolute inset-0">
+            {HERO_IMAGES.map((src, index) => {
+              const isActive = index === heroIndex
+              const isLeaving = index === heroPrev
+
+              return (
+                <div
+                  key={src}
+                  className={`absolute inset-0 transition-[transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    isActive ? 'z-10 opacity-100' : 'z-0 opacity-0'
+                  }`}
+                  style={{
+                    transform: isActive
+                      ? 'translateX(0)'
+                      : isLeaving
+                        ? 'translateX(100%)'
+                        : 'translateX(-100%)',
+                    transitionDuration: `${HERO_TRANSITION_MS}ms`,
+                  }}
+                >
+                  <Image
+                    src={src}
+                    alt=""
+                    fill
+                    priority={index === 0}
+                    loading="eager"
+                    sizes="(max-width: 1024px) 100vw, 1024px"
+                    quality={75}
+                    className="scale-105 object-cover blur-[2px]"
+                  />
+                </div>
+              )
+            })}
+            <div className="absolute inset-0 bg-emerald-950/60" />
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/60 via-emerald-900/30 to-emerald-900/20" />
+          </div>
+          <div className="relative z-10 px-6 py-8 sm:px-10 sm:py-10">
+            <p className="hero-text-shadow text-xs font-semibold uppercase tracking-[0.18em] text-emerald-50 sm:text-sm">
               City Health Office · Bacolod City
             </p>
-            <h1 className="max-w-2xl text-[1.65rem] font-extrabold leading-[1.12] tracking-tight sm:text-4xl">
+            <h1 className="hero-text-outline mx-auto mt-3 max-w-4xl text-balance text-3xl font-bold leading-[1.15] tracking-[0.01em] text-white sm:text-5xl">
               BACOLOD CITY HEALTH APPOINTMENT SYSTEM
             </h1>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/30 px-3 py-1.5 text-white ring-1 ring-white/25">
-                Mon – Fri only
-              </span>
+            <p className="hero-text-shadow mx-auto mt-3 max-w-xl text-pretty text-base leading-7 text-white sm:text-lg">
+              Book a consultation, laboratory test, or health certificate at a city health
+              facility.
+            </p>
+            <div className="hero-text-shadow mx-auto mt-5 flex max-w-lg flex-col items-center gap-1 border-t border-white/30 pt-3 text-sm text-white sm:flex-row sm:justify-center sm:gap-3 sm:text-base">
+              <span className="font-semibold">Mon – Fri only</span>
+              <span aria-hidden className="hidden h-3 w-px bg-white/40 sm:block" />
+              <span>8:00 AM onwards</span>
+              <span aria-hidden className="hidden h-3 w-px bg-white/40 sm:block" />
+              <span>PH holidays excluded</span>
             </div>
           </div>
         </div>
 
         {/* Progress Steps */}
-        <div className="cho-animate-in cho-animate-in-1 mb-6 flex justify-center">
-          <ol className="flex w-full max-w-xl items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm sm:gap-3 sm:px-6">
+        <div className="cho-animate-in cho-animate-in-1 mb-6 border-y border-slate-300/70 py-3">
+          <ol className="flex items-center gap-3">
             <li className="flex items-center gap-2">
               {step === 2 ? (
                 <button
                   type="button"
                   onClick={() => setStep(1)}
                   title="Back to Date & Service"
-                  className="flex items-center gap-2 rounded-full pr-1 transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  className="flex items-center gap-2 rounded-sm transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold bg-emerald-600 text-white shadow-md shadow-emerald-600/30">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-800 text-[11px] font-semibold text-white">
                     1
                   </span>
-                  <span className="text-sm font-semibold text-slate-900 underline decoration-emerald-300 decoration-2 underline-offset-4">Date & Service</span>
+                  <span className="text-sm font-medium text-slate-900 underline decoration-emerald-300 decoration-1 underline-offset-4">
+                    Date & service
+                  </span>
                 </button>
               ) : (
                 <>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold bg-emerald-600 text-white shadow-md shadow-emerald-600/30">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-800 text-[11px] font-semibold text-white">
                     1
                   </span>
-                  <span className="text-sm font-semibold text-slate-900">Date & Service</span>
+                  <span className="text-sm font-medium text-slate-900">Date & service</span>
                 </>
               )}
             </li>
-            <li aria-hidden className={`h-1 min-w-8 flex-1 rounded-full transition-all sm:min-w-12 ${step >= 2 ? 'bg-emerald-500' : 'bg-slate-200'}`} />
+            <li
+              aria-hidden
+              className={`h-px min-w-8 flex-1 transition-colors ${step >= 2 ? 'bg-emerald-800' : 'bg-slate-300'}`}
+            />
             <li className="flex items-center gap-2">
-              <span className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition-all ${step >= 2 ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30' : 'bg-slate-200 text-slate-600'}`}>
+              <span
+                className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold ${
+                  step >= 2
+                    ? 'bg-emerald-800 text-white'
+                    : 'border border-slate-300 text-slate-500'
+                }`}
+              >
                 2
               </span>
-              <span className={`text-sm font-semibold ${step >= 2 ? 'text-slate-900' : 'text-slate-500'}`}>Patient Record</span>
+              <span className={`text-sm ${step >= 2 ? 'font-medium text-slate-900' : 'text-slate-500'}`}>
+                Patient record
+              </span>
             </li>
           </ol>
         </div>
 
         {/* Main Form Card */}
-        <div className="cho-animate-in cho-animate-in-2 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xl shadow-slate-900/5 sm:p-8">
+        <div className="cho-animate-in cho-animate-in-2 rounded-2xl border border-slate-300/70 bg-white p-5 sm:p-8">
           {/* Error Message */}
           {error && (
             <div
               role="alert"
-              className="mb-6 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 shadow-sm"
+              className="mb-6 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4"
             >
               <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-600" />
               <p className="text-sm font-medium text-red-800">{error}</p>
@@ -415,16 +521,11 @@ export default function AppointmentForm() {
                 </div>
                 <button
                   onClick={handleNext}
-                  disabled={
-                    !selectedDate ||
-                    !selectedService ||
-                    (selectedService === 'prenatal' && !selectedTime) ||
-                    availabilityLoading
-                  }
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-7 py-3 font-semibold text-white shadow-lg shadow-emerald-600/25 transition-all hover:-translate-y-px hover:bg-emerald-700 hover:shadow-xl active:translate-y-0 disabled:translate-y-0 disabled:opacity-40 disabled:shadow-none"
+                  disabled={availabilityLoading}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-800 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Continue
-                  <span aria-hidden>→</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden />
                 </button>
               </div>
             </div>
@@ -433,11 +534,11 @@ export default function AppointmentForm() {
           {/* Step 2: Patient Enrollment */}
           {step === 2 && (
             <div className="space-y-5">
-              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 sm:p-5">
-                <h3 className="text-sm font-extrabold tracking-tight text-emerald-950">
-                  Step 2 — Patient enrollment record
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 sm:p-5">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Step 2 · Patient enrollment record
                 </h3>
-                <p className="mt-0.5 text-xs font-medium leading-relaxed text-emerald-900/80 sm:text-[13px]">
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-[13px]">
                   Complete the record below. Saving submits your {selectedService ?? 'selected service'} booking for {selectedDate ?? 'your chosen date'}.
                 </p>
               </div>

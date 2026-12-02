@@ -1,55 +1,58 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, Shield, Stethoscope } from 'lucide-react'
 
 export default function Navigation() {
   const pathname = usePathname()
   const isHome = pathname === '/'
   const isAdmin = pathname?.startsWith('/admin')
+  const isWideAdmin = pathname === '/admin' || pathname?.startsWith('/admin/users')
+
+  const linkClass = (active: boolean) =>
+    [
+      'border-b-2 pb-0.5 text-sm transition-colors',
+      active
+        ? 'border-emerald-800 font-semibold text-emerald-900'
+        : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900',
+    ].join(' ')
 
   return (
-    <header className="sticky top-0 z-40 border-b border-emerald-900/10 bg-white/85 shadow-[0_1px_12px_rgba(6,78,59,0.08)] backdrop-blur-xl">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="group flex min-w-0 items-center gap-3">
-          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/25 ring-1 ring-emerald-900/20">
-            <Stethoscope className="h-5 w-5" />
-          </span>
+    <header className="sticky top-0 z-40 border-b border-slate-300/70 bg-[#fbfaf6]/95 backdrop-blur">
+      <div
+        className={`mx-auto flex items-center justify-between gap-4 px-4 py-3 sm:px-6 ${
+          isWideAdmin ? 'max-w-[1800px]' : 'max-w-5xl'
+        }`}
+      >
+        <Link href="/" className="flex min-w-0 items-center gap-3">
+          <Image
+            src="/cho-seal.png"
+            alt=""
+            width={40}
+            height={40}
+            className="h-10 w-10 shrink-0 rounded-full object-contain ring-1 ring-slate-900/10"
+            priority
+          />
           <span className="min-w-0 leading-tight">
-            <span className="block truncate text-[15px] font-extrabold tracking-tight text-slate-900">
+            <span className="block truncate text-sm font-semibold tracking-tight text-slate-950">
               CHO Bacolod
             </span>
-            <span className="block truncate text-xs font-medium text-slate-500">
-              Laboratory Appointment System
+            <span className="hidden truncate text-[11px] text-slate-500 sm:block">
+              City Health Appointment System
             </span>
           </span>
         </Link>
 
-        <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <Link
-            href="/"
-            aria-current={isHome ? 'page' : undefined}
-            className={`flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition-all sm:px-4 ${
-              isHome
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25'
-                : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-800'
-            }`}
-          >
-            <Home className="h-4 w-4" />
-            <span className="hidden sm:inline">Book Appointment</span>
-            <span className="sm:hidden">Book</span>
+        <nav className="flex shrink-0 items-center gap-4 sm:gap-6" aria-label="Primary">
+          <Link href="/" aria-current={isHome ? 'page' : undefined} className={linkClass(isHome)}>
+            Book appointment
           </Link>
           <Link
             href="/admin/login"
             aria-current={isAdmin ? 'page' : undefined}
-            className={`flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition-all sm:px-4 ${
-              isAdmin
-                ? 'bg-slate-900 text-white shadow-md'
-                : 'border border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:text-emerald-800'
-            }`}
+            className={linkClass(isAdmin)}
           >
-            <Shield className="h-4 w-4" />
             Admin
           </Link>
         </nav>

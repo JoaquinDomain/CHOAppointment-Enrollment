@@ -44,16 +44,22 @@ describe('homepage hero', () => {
     expect(text).not.toContain('QR check-in')
   })
 
-  it('preserves the green gradient hero treatment', () => {
-    const hero = container.querySelector('.from-emerald-800')
-    expect(hero).not.toBeNull()
-    expect(hero?.className).toContain('to-teal-700')
-    expect(hero?.className).toContain('rounded-3xl')
+  it('uses the centered official masthead treatment', () => {
+    const heading = container.querySelector('h1')
+
+    expect(heading?.className).toContain('font-bold')
+    expect(heading?.className).toContain('mx-auto')
+    expect(heading?.closest('.text-center')).not.toBeNull()
+    expect(container.textContent).toContain('8:00 AM onwards')
+    expect(container.textContent).toContain('PH holidays excluded')
   })
 
-  it('centers the remaining weekday badge', () => {
-    const badgeRow = container.querySelector('h1 + div')
-    expect(badgeRow?.className).toContain('justify-center')
+  it('states the weekday and holiday constraints once in the masthead', () => {
+    const text = container.textContent ?? ''
+
+    expect(text).toContain('Mon – Fri only')
+    expect(text).toContain('8:00 AM onwards')
+    expect(text).toContain('PH holidays excluded')
   })
 
   it('does not repeat the privacy policy link above Continue', () => {

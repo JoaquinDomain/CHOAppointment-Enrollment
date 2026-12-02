@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Shield, Lock, User, AlertCircle } from 'lucide-react'
+import Image from 'next/image'
+import { AlertCircle, Eye, EyeOff, Lock, User } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import PrivacyPolicyLink from '@/components/PrivacyPolicyLink'
 
@@ -9,6 +10,7 @@ export default function AdminLogin() {
   const router = useRouter()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -43,86 +45,115 @@ export default function AdminLogin() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
-      <div className="bg-white rounded-lg shadow p-8 w-full max-w-md">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Shield className="w-8 h-8 text-emerald-600" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 mb-2">Admin Login</h1>
-          <p className="text-slate-600">CHO Administration Portal</p>
+    <div className="mx-auto grid min-h-[70vh] max-w-5xl items-start gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:py-16">
+      <aside className="hidden rounded-2xl bg-emerald-950 p-8 text-emerald-50 lg:flex lg:flex-col lg:gap-10">
+        <div>
+          <Image
+            src="/cho-seal.png"
+            alt=""
+            width={52}
+            height={52}
+            className="h-12 w-12 rounded-full bg-white object-contain p-0.5 ring-1 ring-white/20"
+          />
+          <p className="mt-8 text-xs font-medium text-emerald-200">
+            City Health Office · Bacolod City
+          </p>
+          <p className="mt-2 text-2xl font-semibold leading-tight">Administration portal</p>
+          <p className="mt-4 max-w-xs text-sm leading-6 text-emerald-100/75">
+            Manage appointments, verify patient records, and keep the day moving.
+          </p>
+        </div>
+        <div className="border-t border-white/15 pt-4 text-xs leading-5 text-emerald-100/70">
+          <p className="font-medium text-emerald-50">Authorized personnel only</p>
+          <p className="mt-2">Access to patient records is recorded in the audit log.</p>
+        </div>
+      </aside>
+
+      <section className="mx-auto w-full max-w-md">
+        <div className="mb-8">
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-emerald-900 lg:hidden">
+            CHO Bacolod
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 lg:mt-0">
+            Admin login
+          </h1>
+          <p className="mt-1 text-sm leading-6 text-slate-500">
+            Use your CHO administrator account.
+          </p>
         </div>
 
-        {/* Error Message */}
         {error && (
-          <div className="mb-6 flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded">
-            <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-red-800">{error}</p>
+          <div
+            role="alert"
+            className="mb-6 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4"
+          >
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <p className="text-sm font-medium text-red-800">{error}</p>
           </div>
         )}
 
-        {/* Login Form */}
-        <form onSubmit={handleLogin} className="space-y-6">
+        <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label htmlFor="username" className="block text-sm font-medium text-slate-700 mb-2">
+            <label htmlFor="username" className="cho-label">
               Username
             </label>
             <div className="relative">
-              <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-400" />
+              <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 id="username"
                 type="text"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={e => setUsername(e.target.value)}
                 required
-                className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 focus:outline-none text-slate-800"
-                placeholder="Enter your username"
-                style={{ color: '#1e293b' }}
+                autoComplete="username"
+                className="cho-input !pl-10"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-2">
+            <label htmlFor="password" className="cho-label">
               Password
             </label>
             <div className="relative">
-              <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-400" />
+              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 id="password"
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={e => setPassword(e.target.value)}
                 required
-                className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 focus:outline-none text-slate-800"
-                placeholder="Enter your password"
-                style={{ color: '#1e293b' }}
+                autoComplete="current-password"
+                className="cho-input !pl-10 !pr-11"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword(value => !value)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full px-4 py-3 bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full rounded-lg bg-emerald-800 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {loading ? 'Logging in...' : 'Login'}
+            {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
 
-        {/* Footer */}
-        <div className="mt-6 text-center">
-          <p className="text-sm text-slate-500">
-            Contact your system administrator if you need access
-          </p>
-          <p className="mt-3 text-xs leading-relaxed text-slate-500">
-            Staff access to appointment records is logged for accountability. Review how the
-            City Health Office handles personal and health information before signing in.{' '}
-            <PrivacyPolicyLink variant="muted" className="text-xs" />
+        <div className="mt-6 border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">
+          <p>Contact your system administrator if you need access.</p>
+          <p className="mt-2">
+            Staff access is logged. <PrivacyPolicyLink variant="muted" className="text-xs" />
           </p>
         </div>
-      </div>
+      </section>
     </div>
   )
 }

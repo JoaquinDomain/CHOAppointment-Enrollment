@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f1f5f9;
-  --foreground: #0f172a;
-  --cho-50: #ecfdf5;
-  --cho-100: #d1fae5;
-  --cho-600: #059669;
-  --cho-700: #047857;
-  --cho-900: #064e3b;
-  --cho-ink: #0f172a;
-  --cho-muted: #64748b;
+  --background: #eef5f1;
+  --foreground: #1f2933;
+  --cho-50: #e6f4ec;
+  --cho-100: #cfe8da;
+  --cho-600: #0f6b4f;
+  --cho-700: #0b5540;
+  --cho-900: #0d3b2e;
+  --cho-ink: #1f2933;
+  --cho-muted: #66736c;
   --cho-card: #ffffff;
-  --cho-ring: rgba(5, 150, 105, 0.18);
+  --cho-ring: rgba(15, 107, 79, 0.18);
 }
 
 @theme inline {
@@ -25,9 +25,7 @@ html {
 }
 
 body {
-  background:
-    radial-gradient(1200px 400px at 50% -120px, rgba(5, 150, 105, 0.1), transparent 70%),
-    var(--background);
+  background: linear-gradient(180deg, #e6f3eb 0, #f4f8f6 360px);
   color: var(--foreground);
   font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -73,9 +71,9 @@ body {
 /* Shared form controls (upgrades EnrollmentModal + admin filters without logic changes) */
 .cho-label {
   display: block;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
   color: #334155;
   margin-bottom: 0.375rem;
 }
@@ -83,15 +81,15 @@ body {
 .cho-select,
 .cho-textarea {
   width: 100%;
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   border: 1px solid #cbd5e1;
   background: #fff;
-  padding: 0.65rem 0.9rem;
+  padding: 0.625rem 0.75rem;
   font-size: 0.925rem;
   font-weight: 500;
   color: #0f172a;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .cho-input:hover,
 .cho-select:hover,
@@ -124,12 +122,12 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.65rem;
-  background: var(--cho-50);
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
   color: var(--cho-700);
-  border: 1px solid var(--cho-100);
+  border: 0;
 }
 
 /* Improve placeholder visibility */
@@ -150,6 +148,26 @@ select option:disabled {
 /* Improve input visibility */
 input, select, textarea {
   color: #1e293b !important;
+}
+
+/* Hero text treatment over photography */
+.hero-text-outline {
+  -webkit-text-stroke: 1px #000;
+  paint-order: stroke fill;
+  text-shadow:
+    1px 1px 0 #000,
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000,
+    0 2px 7px rgba(0, 0, 0, 0.8);
+}
+.hero-text-shadow {
+  text-shadow:
+    1px 1px 0 #000,
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000,
+    0 2px 6px rgba(0, 0, 0, 0.85);
 }
 
 /* Print-Only Header — hidden on web UI, rendered only during print/PDF export */

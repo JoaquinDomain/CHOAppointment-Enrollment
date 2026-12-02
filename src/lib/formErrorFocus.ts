@@ -126,9 +126,23 @@ export function scrollFieldIntoView(
 
   const behavior = options.instant || prefersReducedMotion() ? 'auto' : 'smooth'
   const top = Math.max(0, target)
+  const before = window.scrollY
 
   try {
     window.scrollTo({ top, behavior })
+    if (behavior === 'smooth') {
+      // Some engines accept the options object but never animate (for example
+      // headless browsers). Fall back to an instant jump if nothing moved.
+      window.setTimeout(() => {
+        if (Math.abs(window.scrollY - before) < 2 && Math.abs(window.scrollY - top) > 4) {
+          const root = (document.scrollingElement ?? document.documentElement) as HTMLElement
+          const previous = root.style.scrollBehavior
+          root.style.scrollBehavior = 'auto'
+          root.scrollTop = top
+          root.style.scrollBehavior = previous
+        }
+      }, 300)
+    }
   } catch {
     // Very old browsers do not accept the options object.
     window.scrollTo(0, top)

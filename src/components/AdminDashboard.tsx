@@ -3,19 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
-  Calendar,
-  CheckCircle,
   Download,
   Filter,
   LogOut,
-  MapPin,
   Printer,
   QrCode,
   Scan,
   Search,
   Settings2,
   ShieldCheck,
-  User,
   XCircle,
 } from 'lucide-react'
 import { Html5QrcodeScanner } from 'html5-qrcode'
@@ -52,11 +48,19 @@ const STATUS_LABELS: Record<AppointmentStatus, string> = {
 }
 
 const STATUS_BADGES: Record<AppointmentStatus, string> = {
-  scheduled: 'bg-slate-100 text-slate-700 ring-slate-200',
-  confirmed: 'bg-blue-100 text-blue-800 ring-blue-200',
-  completed: 'bg-green-100 text-green-800 ring-green-200',
-  cancelled: 'bg-red-100 text-red-800 ring-red-200',
-  no_show: 'bg-amber-100 text-amber-800 ring-amber-200',
+  scheduled: 'bg-slate-100 text-slate-700',
+  confirmed: 'bg-sky-100 text-sky-800',
+  completed: 'bg-emerald-100 text-emerald-800',
+  cancelled: 'bg-red-100 text-red-800',
+  no_show: 'bg-amber-100 text-amber-800',
+}
+
+const STATUS_DOTS: Record<AppointmentStatus, string> = {
+  scheduled: 'bg-slate-400',
+  confirmed: 'bg-sky-600',
+  completed: 'bg-emerald-700',
+  cancelled: 'bg-red-600',
+  no_show: 'bg-amber-500',
 }
 
 function readCookieValue(name: string): string | null {
@@ -379,28 +383,26 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
 
   return (
     <div className="min-h-screen">
-      <div className="relative overflow-hidden bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-700 text-white shadow-lg shadow-emerald-900/20">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-white/10 blur-2xl"
-        />
-        <div className="relative mx-auto max-w-[1800px] px-4 py-6 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="border-b border-emerald-900/20 bg-emerald-800 text-white">
+        <div className="mx-auto max-w-[1800px] px-4 py-5 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <p className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-50 ring-1 ring-white/25">
+              <p className="text-xs font-medium text-emerald-100">
                 CHO Bacolod · Operations
               </p>
-              <h1 className="text-2xl font-extrabold tracking-tight">Admin dashboard</h1>
-              <p className="text-sm font-medium text-emerald-100">
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">
+                Admin dashboard
+              </h1>
+              <p className="mt-1 text-sm text-emerald-50/80">
                 Signed in as {adminUsername} ({adminRole}) · Monitor bookings, verify patients,
                 and manage daily flow.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               {adminRole === 'superadmin' && (
                 <a
                   href="/admin/users"
-                  className="flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-emerald-900 shadow-md transition-all hover:-translate-y-px hover:shadow-lg"
+                  className="inline-flex items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20"
                 >
                   <ShieldCheck className="h-4 w-4" />
                   Manage administrators
@@ -408,21 +410,22 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
               )}
               <button
                 onClick={() => setShowServiceManager(true)}
-                className="flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-emerald-900 shadow-md transition-all hover:-translate-y-px hover:shadow-lg"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20"
               >
                 <Settings2 className="h-4 w-4" />
                 Manage services
               </button>
               <button
                 onClick={() => setShowQRPoster(true)}
-                className="flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-white/25 transition-all hover:bg-white/20"
+                className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-emerald-50 transition-colors hover:bg-white/10"
               >
                 <QrCode className="h-4 w-4" />
                 Site QR poster
               </button>
+              <span aria-hidden className="hidden h-5 w-px bg-white/20 sm:block" />
               <button
                 onClick={handleLogout}
-                className="flex items-center gap-2 rounded-xl bg-emerald-950/30 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/25 transition-all hover:bg-emerald-950/45"
+                className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-emerald-50 transition-colors hover:bg-white/10"
               >
                 <LogOut className="h-4 w-4" />
                 Logout
@@ -480,11 +483,10 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
             tabIndex={-1}
             role="region"
             aria-label="Appointment details"
-            className="cho-animate-in mb-6 scroll-mt-24 rounded-2xl border border-emerald-200 bg-white p-5 shadow-md shadow-emerald-900/5 ring-1 ring-emerald-100 focus:outline-none sm:p-6"
+            className="cho-animate-in mb-6 scroll-mt-24 rounded-xl border border-slate-300/70 bg-white p-5 focus:outline-none sm:p-6"
           >
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 text-base font-extrabold tracking-tight text-slate-900">
-                <CheckCircle className="h-5 w-5 text-emerald-600" />
+              <h2 className="text-base font-semibold tracking-tight text-slate-950">
                 Appointment details
               </h2>
               <div className="flex items-center gap-2">
@@ -492,48 +494,50 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
                   href={`/admin/appointments/${selectedAppointment.id}/print`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-900"
                 >
                   <Printer className="h-4 w-4" />
                   Print ITR
                 </a>
                 <button
                   onClick={() => setSelectedAppointment(null)}
-                  className="rounded-xl p-2 transition-colors hover:bg-slate-100"
+                  className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
                   aria-label="Dismiss patient details"
                 >
-                  <XCircle className="h-5 w-5 text-slate-500" />
+                  <XCircle className="h-5 w-5" />
                 </button>
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div>
-                <p className="text-sm text-slate-600">Patient Name</p>
+                <p className="text-xs text-slate-500">Patient Name</p>
                 <p className="font-semibold text-slate-900">{selectedAppointment.full_name}</p>
               </div>
               <div>
-                <p className="text-sm text-slate-600">Public ID</p>
+                <p className="text-xs text-slate-500">Public ID</p>
                 <p className="break-all font-mono text-sm font-semibold text-slate-900">
                   {selectedAppointment.public_id}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-slate-600">Status</p>
-                <span
-                  className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${STATUS_BADGES[selectedAppointment.status]}`}
-                >
+                <p className="text-xs text-slate-500">Status</p>
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_BADGES[selectedAppointment.status]}`}>
+                  <span
+                    aria-hidden
+                    className={`h-1.5 w-1.5 rounded-full ${STATUS_DOTS[selectedAppointment.status]}`}
+                  />
                   {STATUS_LABELS[selectedAppointment.status]}
                 </span>
               </div>
               <div>
-                <p className="text-sm text-slate-600">Age / Birthdate</p>
+                <p className="text-xs text-slate-500">Age / Birthdate</p>
                 <p className="font-semibold text-slate-900">
                   {selectedAppointment.age} · {selectedAppointment.birthdate ?? '—'}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-slate-600">Appointment</p>
+                <p className="text-xs text-slate-500">Appointment</p>
                 <p className="font-semibold text-slate-900">
                   {formatDate(selectedAppointment.appointment_date)}
                   {selectedAppointment.appointment_time
@@ -542,19 +546,19 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
                 </p>
               </div>
               <div>
-                <p className="text-sm text-slate-600">Facility</p>
+                <p className="text-xs text-slate-500">Facility</p>
                 <p className="font-semibold text-slate-900">
                   {selectedAppointment.consulting_facility}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-slate-600">Service</p>
+                <p className="text-xs text-slate-500">Service</p>
                 <p className="font-semibold text-slate-900">
                   {selectedAppointment.service_name}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-slate-600">YAKAP</p>
+                <p className="text-xs text-slate-500">YAKAP</p>
                 <p className="font-semibold text-slate-900">
                   {selectedAppointment.yakap_registered ? 'Registered' : 'Not registered'}
                   {selectedAppointment.yakap_facility
@@ -563,7 +567,7 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
                 </p>
               </div>
               <div>
-                <p className="text-sm text-slate-600">PhilHealth</p>
+                <p className="text-xs text-slate-500">PhilHealth</p>
                 <p className="font-semibold text-slate-900">
                   {selectedAppointment.philhealth_member
                     ? `${selectedAppointment.philhealth_status ?? ''} · ${
@@ -573,19 +577,19 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
                 </p>
               </div>
               <div>
-                <p className="text-sm text-slate-600">Contact Number</p>
+                <p className="text-xs text-slate-500">Contact Number</p>
                 <p className="font-semibold text-slate-900">
                   {selectedAppointment.contact_number ?? '—'}
                 </p>
               </div>
               <div className="md:col-span-2">
-                <p className="text-sm text-slate-600">Residential Address</p>
+                <p className="text-xs text-slate-500">Residential Address</p>
                 <p className="font-semibold text-slate-900">
                   {selectedAppointment.residential_address ?? '—'}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-slate-600">PWD / PCB</p>
+                <p className="text-xs text-slate-500">PWD / PCB</p>
                 <p className="font-semibold text-slate-900">
                   {selectedAppointment.pwd ? 'PWD' : 'Not PWD'} ·{' '}
                   {selectedAppointment.primary_care_benefit_member ? 'PCB member' : 'No PCB'}
@@ -617,14 +621,14 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
           </div>
         )}
 
-        <div className="cho-animate-in mb-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+        <div className="cho-animate-in mb-6 rounded-xl border border-slate-300/70 bg-white p-4">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="relative w-full sm:w-72">
                 <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search by name or ID..."
+                  placeholder="Search name or ID"
                   value={searchTerm}
                   onChange={event => setSearchTerm(event.target.value)}
                   maxLength={100}
@@ -670,14 +674,14 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
             <div className="flex gap-2.5">
               <button
                 onClick={startQRScanner}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-600/25 transition-all hover:-translate-y-px hover:bg-emerald-700 sm:flex-none"
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-900 sm:flex-none"
               >
                 <Scan className="h-4 w-4" />
                 Scan QR
               </button>
               <button
                 onClick={exportToCSV}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm transition-all hover:-translate-y-px hover:border-slate-300 hover:bg-slate-50 sm:flex-none"
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-950 sm:flex-none"
               >
                 <Download className="h-4 w-4" />
                 Export CSV
@@ -686,75 +690,39 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
           </div>
         </div>
 
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 sm:gap-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-emerald-100 p-3 ring-1 ring-emerald-200/60">
-                <User className="h-6 w-6 text-emerald-700" />
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Total appointments
-                </p>
-                <p className="text-2xl font-extrabold tracking-tight text-slate-900">
-                  {appointments.length}
-                </p>
-              </div>
-            </div>
+        <div className="mb-6 grid grid-cols-2 gap-px border-y border-slate-300/70 bg-slate-200 sm:grid-cols-4">
+          <div className="bg-emerald-50 px-4 py-4 sm:px-5">
+            <p className="text-xs text-slate-600">All appointments</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-emerald-950">
+              {appointments.length}
+            </p>
           </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-blue-100 p-3 ring-1 ring-blue-200/60">
-                <Calendar className="h-6 w-6 text-blue-700" />
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Today&apos;s appointments
-                </p>
-                <p className="text-2xl font-extrabold tracking-tight text-slate-900">
-                  {appointments.filter(appointment => appointment.appointment_date === today).length}
-                </p>
-              </div>
-            </div>
+          <div className="bg-sky-50 px-4 py-4 sm:px-5">
+            <p className="text-xs text-slate-600">Today</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-sky-950">
+              {appointments.filter(appointment => appointment.appointment_date === today).length}
+            </p>
           </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-green-100 p-3 ring-1 ring-green-200/60">
-                <CheckCircle className="h-6 w-6 text-green-700" />
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  YAKAP registered
-                </p>
-                <p className="text-2xl font-extrabold tracking-tight text-slate-900">
-                  {appointments.filter(appointment => appointment.yakap_registered).length}
-                </p>
-              </div>
-            </div>
+          <div className="bg-amber-50 px-4 py-4 sm:px-5">
+            <p className="text-xs text-slate-600">YAKAP registered</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-amber-950">
+              {appointments.filter(appointment => appointment.yakap_registered).length}
+            </p>
           </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-purple-100 p-3 ring-1 ring-purple-200/60">
-                <MapPin className="h-6 w-6 text-purple-700" />
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Active facilities
-                </p>
-                <p className="text-2xl font-extrabold tracking-tight text-slate-900">
-                  {new Set(appointments.map(appointment => appointment.consulting_facility)).size}
-                </p>
-              </div>
-            </div>
+          <div className="bg-violet-50 px-4 py-4 sm:px-5">
+            <p className="text-xs text-slate-600">Facilities</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-violet-950">
+              {new Set(appointments.map(appointment => appointment.consulting_facility)).size}
+            </p>
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-          <div className="flex flex-col gap-1 border-b border-slate-200/80 bg-slate-50/60 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-            <h2 className="text-base font-extrabold tracking-tight text-slate-900">
+        <div className="overflow-hidden rounded-xl border border-slate-300/70 bg-white">
+          <div className="flex flex-col gap-1 border-b border-slate-200 bg-[#faf9f5] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <h2 className="text-base font-semibold tracking-tight text-slate-950">
               Patient records
             </h2>
-            <p className="text-xs font-semibold text-slate-500">
+            <p className="text-xs text-slate-500">
               {filteredAppointments.length} shown
             </p>
           </div>
@@ -777,13 +745,13 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full table-auto divide-y divide-slate-200/80">
-                <thead className="bg-slate-50/80">
+                <thead className="bg-[#faf9f5]">
                   <tr>
                     {['Patient', 'Age', 'Date', 'Facility', 'Status', 'YAKAP', 'Service', 'Booked', 'Actions'].map(
                       header => (
                         <th
                           key={header}
-                          className="whitespace-nowrap px-3 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500"
+                          className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-slate-500"
                         >
                           {header}
                         </th>
@@ -793,21 +761,21 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
                   {filteredAppointments.map(appointment => (
-                    <tr key={appointment.id} className="transition-colors hover:bg-emerald-50/50">
+                    <tr key={appointment.id} className="transition-colors hover:bg-slate-50">
                       <td className="px-3 py-4">
                         <div className="flex items-center">
-                          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-emerald-100 ring-1 ring-emerald-200/60">
-                            <User className="h-5 w-5 text-emerald-700" />
+                          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+                            {appointment.full_name.charAt(0).toUpperCase()}
                           </div>
-                          <div className="ml-3.5">
+                          <div className="ml-3">
                             <button
                               type="button"
                               onClick={() => void viewDetails(appointment.id)}
-                              className="text-left text-sm font-bold tracking-tight text-slate-900 underline-offset-2 hover:text-emerald-700 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                              className="text-left text-sm font-semibold tracking-tight text-slate-950 underline-offset-2 hover:text-emerald-800 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
                             >
                               {appointment.full_name}
                             </button>
-                            <div className="font-mono text-[11px] font-medium text-slate-400">
+                            <div className="font-mono text-[11px] text-slate-500">
                               {appointment.public_id.slice(0, 8)}…
                             </div>
                           </div>
@@ -828,23 +796,24 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
                         {appointment.consulting_facility}
                       </td>
                       <td className="whitespace-nowrap px-3 py-4">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${STATUS_BADGES[appointment.status]}`}
-                        >
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_BADGES[appointment.status]}`}>
+                          <span
+                            aria-hidden
+                            className={`h-1.5 w-1.5 rounded-full ${STATUS_DOTS[appointment.status]}`}
+                          />
                           {STATUS_LABELS[appointment.status]}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-4">
-                        {appointment.yakap_registered ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
-                            Yes
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 ring-1 ring-slate-200">
-                            No
-                          </span>
-                        )}
+                        <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                          <span
+                            aria-hidden
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              appointment.yakap_registered ? 'bg-emerald-700' : 'bg-slate-300'
+                            }`}
+                          />
+                          {appointment.yakap_registered ? 'Yes' : 'No'}
+                        </span>
                       </td>
                       <td className="min-w-0 px-3 py-4 text-sm text-slate-900 break-words">
                         {appointment.service_name}
@@ -855,9 +824,9 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
                       <td className="whitespace-nowrap px-3 py-4 text-sm">
                         <button
                           onClick={() => void viewDetails(appointment.id)}
-                          className="font-medium text-emerald-600 hover:text-emerald-800"
+                          className="font-medium text-emerald-800 hover:underline"
                         >
-                          View Details
+                          View details
                         </button>
                       </td>
                     </tr>

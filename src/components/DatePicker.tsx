@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Calendar, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react'
+import { AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react'
 import { isHoliday, holidayName, isWeekend } from '@/constants/phHolidays'
 
 interface DatePickerProps {
@@ -37,7 +37,7 @@ export interface CalendarDayStyleState {
 }
 
 const DAY_BASE_CLASS =
-  'relative flex h-9 w-full items-center justify-center rounded-xl text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500'
+  'relative flex h-10 w-full items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500'
 
 export function getCalendarDayClassName({
   isSelected,
@@ -47,20 +47,20 @@ export function getCalendarDayClassName({
   weekend,
 }: CalendarDayStyleState): string {
   if (isSelected) {
-    return `${DAY_BASE_CLASS} bg-emerald-600 text-white shadow-md ring-2 ring-emerald-500 ring-offset-1`
+    return `${DAY_BASE_CLASS} bg-emerald-600 text-white ring-2 ring-emerald-500 ring-offset-1`
   }
 
   if (disabled) {
     if (holiday) {
-      return `${DAY_BASE_CLASS} bg-amber-100 text-amber-700 line-through decoration-amber-700/60 cursor-not-allowed`
+      return `${DAY_BASE_CLASS} bg-amber-50 text-amber-700 line-through decoration-amber-700/50 cursor-not-allowed`
     }
     if (weekend) {
-      return `${DAY_BASE_CLASS} bg-slate-100 text-slate-400 cursor-not-allowed`
+      return `${DAY_BASE_CLASS} bg-slate-50 text-slate-400 cursor-not-allowed`
     }
-    return `${DAY_BASE_CLASS} bg-slate-50 text-slate-300 cursor-not-allowed`
+    return `${DAY_BASE_CLASS} text-slate-300 cursor-not-allowed`
   }
 
-  return `${DAY_BASE_CLASS} border border-slate-200 bg-white text-slate-800 hover:bg-emerald-50 hover:text-emerald-900${isToday ? ' font-bold text-emerald-700' : ''}`
+  return `${DAY_BASE_CLASS} border border-slate-200 bg-white text-slate-800 hover:border-emerald-700 hover:bg-emerald-50 hover:text-emerald-900${isToday ? ' font-semibold text-emerald-800' : ''}`
 }
 
 export default function DatePicker({
@@ -138,43 +138,29 @@ export default function DatePicker({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <div className="flex items-center gap-2.5">
-          <span className="cho-section-icon"><Calendar className="h-4 w-4" /></span>
-          <h2 className="text-lg font-bold tracking-tight text-slate-900">Appointment date</h2>
-        </div>
-        <p className="text-center text-xs font-medium text-slate-500 text-balance">Weekdays only · 8:00 AM onwards · PH holidays excluded.</p>
+      <div className="border-b border-slate-200 pb-3">
+        <h2 className="text-base font-semibold tracking-tight text-slate-900">
+          Appointment date
+        </h2>
+        <p className="mt-1 text-sm leading-6 text-slate-500">
+          Weekdays, 8:00 AM onwards. Philippine holidays excluded.
+        </p>
       </div>
 
       <div className="space-y-3">
-        {/* Native date input — keeps keyboard entry + mobile picker */}
-        <div>
-          <label htmlFor="appointment-date" className="cho-label">Choose your preferred date</label>
-          <input
-            id="appointment-date"
-            type="date"
-            value={selectedDate || ''}
-            onChange={handleNativeChange}
-            min={minISO}
-            max={maxISO}
-            className={`cho-input text-base font-semibold ${error ? '!border-red-300 !shadow-[0_0_0_4px_rgba(239,68,68,0.12)]' : ''}`}
-            style={{ color: '#0f172a' }}
-          />
-        </div>
-
         {/* Visual mini calendar — weekends + holidays are visibly disabled */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-          <div className="mb-2 flex items-center justify-between">
-            <button type="button" onClick={() => setViewMonth(new Date(year, month - 1, 1))} disabled={!canPrev} aria-label="Previous month" className="rounded-lg p-1.5 hover:bg-slate-100 disabled:opacity-30">
+        <div className="mt-4">
+          <div className="mb-3 flex items-center justify-between">
+            <button type="button" onClick={() => setViewMonth(new Date(year, month - 1, 1))} disabled={!canPrev} aria-label="Previous month" className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="text-sm font-bold tracking-tight text-slate-900">{monthLabel}</span>
-            <button type="button" onClick={() => setViewMonth(new Date(year, month + 1, 1))} disabled={!canNext} aria-label="Next month" className="rounded-lg p-1.5 hover:bg-slate-100 disabled:opacity-30">
+            <span className="text-sm font-medium tracking-tight text-slate-900">{monthLabel}</span>
+            <button type="button" onClick={() => setViewMonth(new Date(year, month + 1, 1))} disabled={!canNext} aria-label="Next month" className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
           <div className="grid grid-cols-7 gap-1 text-center">
-            {weekLabels.map(w => <span key={w} className="py-1 text-[11px] font-bold uppercase tracking-widest text-slate-400">{w}</span>)}
+            {weekLabels.map(w => <span key={w} className="py-1 text-[11px] font-medium text-slate-600">{w}</span>)}
             {Array.from({ length: firstDow }).map((_, i) => <span key={`pad-${i}`} />)}
             {Array.from({ length: daysInMonth }).map((_, i) => {
               const day = i + 1
@@ -211,31 +197,46 @@ export default function DatePicker({
               )
             })}
           </div>
-          <div className="mt-3 flex flex-wrap gap-3 border-t border-slate-100 pt-3 text-[11px] font-medium text-slate-500">
-            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-md bg-slate-100 border border-slate-200" /> Weekend</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-md bg-amber-100 border border-amber-200" /> PH holiday</span>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-slate-200 pt-3 text-[11px] text-slate-500">
+            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-md bg-slate-50 border border-slate-200" /> Weekend</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-md bg-amber-50 border border-amber-200" /> PH holiday</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-600" /> Today</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-md bg-emerald-600 ring-2 ring-emerald-500 ring-offset-1" /> Selected</span>
           </div>
         </div>
 
+        {/* Native date input — keyboard and mobile picker fallback */}
+        <div>
+          <label htmlFor="appointment-date" className="cho-label">Or enter a date directly</label>
+          <input
+            id="appointment-date"
+            type="date"
+            value={selectedDate || ''}
+            onChange={handleNativeChange}
+            min={minISO}
+            max={maxISO}
+            className={`cho-input text-sm ${error ? '!border-red-300 !shadow-[0_0_0_4px_rgba(239,68,68,0.12)]' : ''}`}
+            style={{ color: '#0f172a' }}
+          />
+        </div>
+
         {error && (
-          <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-3 shadow-sm">
+          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
             <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-600" />
             <p className="text-sm font-medium text-red-800">{error}</p>
           </div>
         )}
 
         {selectedDate && !error && (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 shadow-sm">
-            <p className="mb-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">Selected date</p>
-            <p className="text-lg font-bold tracking-tight text-emerald-950">{formatDisplay(selectedDate)}</p>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg border border-emerald-100 bg-emerald-50/70 px-3 py-2">
+            <span className="text-xs text-emerald-800">Selected</span>
+            <span className="text-sm font-medium text-emerald-950">{formatDisplay(selectedDate)}</span>
           </div>
         )}
 
-        <div className="rounded-2xl border border-amber-200/80 bg-amber-50/80 p-3.5">
-          <p className="text-xs leading-relaxed text-amber-900 sm:text-sm">
-            <strong className="font-semibold text-amber-950">Note:</strong> Laboratory appointments are available Monday–Friday only (8:00 AM onwards). Philippine national holidays are excluded. Weekends and holidays appear greyed out in the calendar.
+        <div className="border-l-2 border-amber-500 pl-3">
+          <p className="text-xs leading-5 text-slate-600 sm:text-sm">
+            <strong className="font-medium text-slate-800">Note:</strong> Appointments are available Monday–Friday only (8:00 AM onwards). Weekends appear in grey and Philippine holidays in amber; both are unavailable.
           </p>
         </div>
       </div>

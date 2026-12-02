@@ -2,8 +2,8 @@
 
 import {
   Activity,
+  ArrowUpRight,
   Baby,
-  Calendar,
   Check,
   FileText,
   Heart,
@@ -112,27 +112,22 @@ export default function ServiceSelector({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="cho-section-icon">
-            <Calendar className="h-4 w-4" />
-          </span>
-          <div>
-            <h2 className="text-lg font-bold tracking-tight text-slate-900">Select service</h2>
-            <p className="text-xs font-medium text-slate-500">Availability updates with your chosen date.</p>
-          </div>
+    <div id="service-selector" tabIndex={-1} className="space-y-4 focus:outline-none">
+      <div className="flex items-end justify-between gap-4 border-b border-slate-200 pb-3">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight text-slate-900">Select service</h2>
+          <p className="mt-1 text-sm leading-6 text-slate-500">Availability follows your chosen date.</p>
         </div>
         {selectedDate && (
-          <span className="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200 sm:inline-block">
+          <p className="shrink-0 text-xs text-slate-500">
             {availabilityLoading
               ? 'Checking availability…'
               : `${Object.values(currentBookings).reduce((a, b) => a + b, 0)} booked`}
-          </span>
+          </p>
         )}
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
         {serviceOptions.map((service) => {
           const isSelected = selectedService === service.id
           const isAvailable = isSlotAvailable(service)
@@ -152,70 +147,73 @@ export default function ServiceSelector({
               }
               aria-label={`${service.name}${remainingSlots !== null ? `, ${remainingSlots} slots left` : ''}`}
               className={`
-                group relative w-full flex-1 rounded-2xl border p-4 transition-all duration-200 text-left
-                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2
+                group relative flex h-full w-full flex-col rounded-xl border p-4 text-left transition-colors
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2
                 disabled:cursor-not-allowed
                 ${isSelected
-                  ? 'border-emerald-500 bg-emerald-50/70 shadow-lg shadow-emerald-600/10 ring-2 ring-emerald-500/25'
+                  ? 'border-emerald-800 bg-emerald-50/50 ring-1 ring-emerald-800/20'
                   : isAvailable
-                    ? 'cursor-pointer border-slate-200/90 bg-white shadow-sm hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-900/5'
+                    ? 'cursor-pointer border-slate-200 bg-white hover:border-emerald-700/60 hover:bg-slate-50'
                     : 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-60'
                 }
               `}
             >
-              <div className="flex items-start justify-between mb-2">
-                <div className="flex items-center gap-3">
-                  <div className={`
-                    p-2.5 rounded-lg transition-colors
-                    ${isSelected ? 'bg-emerald-600 text-white shadow-xs' : 'bg-emerald-100/80 text-emerald-700'}
-                  `}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span
+                    aria-hidden
+                    className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg [&_svg]:h-5 [&_svg]:w-5 ${
+                      isSelected ? 'bg-emerald-700 text-white' : 'bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
                     {service.icon}
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm sm:text-base">{service.name}</h3>
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold leading-5 text-slate-900">{service.name}</h3>
                     {service.description && (
-                      <p className="text-xs text-slate-500 mt-0.5">{service.description}</p>
+                      <p className="mt-1 text-xs leading-5 text-slate-500">{service.description}</p>
                     )}
                   </div>
                 </div>
                 
                 {isSelected && (
-                  <div className="bg-emerald-600 text-white p-1 rounded-full shadow-xs flex-shrink-0">
-                    <Check className="w-4 h-4" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-800" aria-hidden />
+                )}
+              </div>
+
+              <div className="mt-auto pt-4">
+                {remainingSlots !== null ? (
+                  <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
+                    <span className="text-xs text-slate-500">
+                      Daily limit <span className="font-medium text-slate-700">{capacityFor(service)}</span>
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                        remainingSlots > 10
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : remainingSlots > 5
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-red-100 text-red-800'
+                      }`}
+                    >
+                      {remainingSlots} slots
+                    </span>
+                  </div>
+                ) : service.externalLink ? (
+                  <div className="flex items-center gap-1.5 border-t border-slate-200 pt-3 text-xs font-medium text-emerald-800">
+                    Open in new tab
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                  </div>
+                ) : (
+                  <div className="border-t border-slate-200 pt-3 text-xs text-slate-500">
+                    Check availability
                   </div>
                 )}
               </div>
 
-              {/* Slot Information */}
-              {remainingSlots !== null && (
-                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                  <div className="text-xs text-slate-500">
-                    Daily Limit: <span className="font-semibold text-slate-800">{capacityFor(service)}</span>
-                  </div>
-                  <div className={`
-                    px-2.5 py-0.5 rounded-full text-xs font-semibold tracking-tight
-                    ${remainingSlots > 10 
-                      ? 'bg-green-100 text-green-800' 
-                      : remainingSlots > 5
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-red-100 text-red-800'
-                    }
-                  `}>
-                    {remainingSlots} slots
-                  </div>
-                </div>
-              )}
-
-              {/* External Link Indicator */}
-              {service.externalLink && (
-                <div className="mt-3 text-sm text-emerald-600 font-medium">
-                  Opens in new tab →
-                </div>
-              )}
-
               {/* Unavailable Overlay */}
               {!isAvailable && (
-                <div aria-hidden className="absolute inset-0 flex items-center justify-center rounded-2xl bg-slate-100/80">
+                <div aria-hidden className="absolute inset-0 flex items-center justify-center rounded-xl bg-white/80">
                   <span className="px-3 text-center text-sm font-medium text-slate-600">
                     {isDisabledByAdmin(service)
                       ? 'Currently unavailable'
@@ -232,7 +230,7 @@ export default function ServiceSelector({
                 id={noteId}
                 role="status"
                 aria-live="polite"
-                className="mt-2 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-medium text-emerald-900"
+                className="mt-2 flex items-start gap-2 border-l-2 border-emerald-800 bg-emerald-50/50 px-3 py-2 text-xs text-emerald-950"
               >
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                 <p>{serviceNote}</p>
@@ -245,8 +243,8 @@ export default function ServiceSelector({
 
       {/* Time Slot Selection for Pre-Natal */}
       {selectedService === 'prenatal' && (
-        <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-          <h3 className="mb-2 font-semibold text-emerald-900">Select time slot *</h3>
+        <div id="prenatal-time-slot" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <h3 className="mb-2 text-sm font-semibold text-slate-900">Select time slot</h3>
           <div className="flex gap-3">
             {(['AM', 'PM'] as const).map(slot => (
               <button
@@ -254,10 +252,10 @@ export default function ServiceSelector({
                 type="button"
                 onClick={() => onTimeSelect?.(slot)}
                 aria-pressed={selectedTime === slot}
-                className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${
+                className={`rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
                   selectedTime === slot
-                    ? 'border-emerald-600 bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
-                    : 'border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-100'
+                    ? 'border-emerald-800 bg-emerald-800 text-white'
+                    : 'border-slate-300 bg-white text-slate-700 hover:border-emerald-700 hover:text-emerald-900'
                 }`}
               >
                 {slot === 'AM' ? 'Morning (AM)' : 'Afternoon (PM)'}
