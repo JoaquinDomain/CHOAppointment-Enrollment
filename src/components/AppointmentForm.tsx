@@ -433,7 +433,7 @@ export default function AppointmentForm({
                   What&apos;s next
                 </p>
                 <p className="mt-1 text-[15px] font-semibold leading-relaxed text-emerald-950">
-                  Please proceed to the CHO Lab on your chosen date at 8:00 AM.
+                  Please proceed to Step 1: Triage at the City Health Office, or present this QR code.
                 </p>
                 <p className="mt-2 text-sm text-emerald-800">
                   Appointment ID:{' '}

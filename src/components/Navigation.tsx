@@ -48,13 +48,15 @@ export default function Navigation() {
           <Link href="/" aria-current={isHome ? 'page' : undefined} className={linkClass(isHome)}>
             Book appointment
           </Link>
-          <Link
-            href="/admin/login"
-            aria-current={isAdmin ? 'page' : undefined}
-            className={linkClass(isAdmin)}
-          >
-            Admin
-          </Link>
+          {isAdmin && (
+            <Link
+              href="/admin/login"
+              aria-current={isAdmin ? 'page' : undefined}
+              className={linkClass(isAdmin)}
+            >
+              Admin
+            </Link>
+          )}
         </nav>
       </div>
     </header>
