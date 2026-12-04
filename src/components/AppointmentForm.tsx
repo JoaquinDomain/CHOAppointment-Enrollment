@@ -7,7 +7,12 @@ import DatePicker from './DatePicker'
 import ServiceSelector from './ServiceSelector'
 import EnrollmentModal, { type EnrollmentData } from './EnrollmentModal'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
-import { getServiceDefinition, getServiceName } from '@/constants/services'
+import {
+  formatServiceRestrictionMessage,
+  getServiceDefinition,
+  getServiceName,
+  getServiceDateRestriction,
+} from '@/constants/services'
 import PrivacyPolicyLink from '@/components/PrivacyPolicyLink'
 import TurnstileWidget, { type TurnstileStatus } from '@/components/TurnstileWidget'
 import { scrollFieldIntoView } from '@/lib/formErrorFocus'
@@ -21,6 +26,19 @@ const HERO_IMAGES = [
 
 const HERO_INTERVAL_MS = 4000
 const HERO_TRANSITION_MS = 1500
+
+function wednesdaysInMonth(year: number, month: number): string[] {
+  const daysInMonth = new Date(year, month, 0).getDate()
+  const dates: string[] = []
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = new Date(year, month - 1, day)
+    if (date.getDay() !== 3) continue
+    dates.push(
+      `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    )
+  }
+  return dates
+}
 
 export interface AppointmentFormProps {
   turnstileEnabled?: boolean
@@ -45,6 +63,13 @@ export default function AppointmentForm({
   const [error, setError] = useState<string | null>(null)
   const [currentBookings, setCurrentBookings] = useState<{ [key: string]: number }>({})
   const [serviceCapacities, setServiceCapacities] = useState<{ [key: string]: number }>({})
+  const [disabledImmunizationDates, setDisabledImmunizationDates] = useState<Set<string>>(
+    () => new Set()
+  )
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date()
+    return { year: now.getFullYear(), month: now.getMonth() + 1 }
+  })
   const [serviceStates, setServiceStates] = useState<Record<
     string,
     { isActive: boolean; isExternal: boolean }
@@ -143,6 +168,52 @@ export default function AppointmentForm({
 
   const availabilityLoading = selectedDate !== null && loadedDate !== selectedDate
 
+  useEffect(() => {
+    if (selectedService !== 'immunization') return
+
+    const controller = new AbortController()
+    const dates = wednesdaysInMonth(calendarMonth.year, calendarMonth.month)
+
+    const loadBookedWednesdays = async () => {
+      const results = await Promise.all(
+        dates.map(async date => {
+          try {
+            const response = await fetch(
+              `/api/availability?date=${encodeURIComponent(date)}`,
+              { signal: controller.signal }
+            )
+            if (!response.ok) return null
+            const payload = await response.json().catch(() => null)
+            const immunization = (payload?.services ?? []).find(
+              (service: { id?: string }) => service.id === 'immunization'
+            )
+            if (!immunization) return null
+            return Number(immunization.booked) >= Number(immunization.capacity)
+              ? date
+              : null
+          } catch {
+            return null
+          }
+        })
+      )
+
+      if (!controller.signal.aborted) {
+        setDisabledImmunizationDates(
+          new Set(results.filter((date): date is string => Boolean(date)))
+        )
+      }
+    }
+
+    void loadBookedWednesdays()
+    return () => controller.abort()
+  }, [selectedService, calendarMonth.year, calendarMonth.month])
+
+  const handleCalendarMonthChange = useCallback((year: number, month: number) => {
+    setCalendarMonth(current =>
+      current.year === year && current.month === month ? current : { year, month }
+    )
+  }, [])
+
   const validateStep1 = (): string | null => {
     if (!selectedDate) {
       setError('Please select an appointment date')
@@ -151,6 +222,21 @@ export default function AppointmentForm({
     if (!selectedService) {
       setError('Please select a service')
       return '#service-selector button[aria-pressed]:not([disabled])'
+    }
+    const restriction = getServiceDateRestriction(selectedService, selectedDate)
+    if (restriction) {
+      setError(formatServiceRestrictionMessage(restriction))
+      return '#appointment-calendar'
+    }
+    const selectedDefinition = getServiceDefinition(selectedService)
+    const capacity =
+      serviceCapacities[selectedService] ?? selectedDefinition?.dailySlots ?? 0
+    const booked = currentBookings[selectedService] ?? 0
+    if (capacity > 0 && booked >= capacity) {
+      setError(
+        `${selectedDefinition?.name ?? 'The selected service'} is fully booked for this date. Please choose another date.`
+      )
+      return '#appointment-calendar'
     }
     if (selectedService === 'prenatal' && !selectedTime) {
       setError('Please select an AM or PM time slot for Pre-Natal Checkup')
@@ -170,6 +256,11 @@ export default function AppointmentForm({
       scrollFieldIntoView(control)
       control.focus({ preventScroll: true })
     }, 0)
+  }
+
+  const handleDateSelect = (date: string) => {
+    setSelectedDate(date)
+    setError(null)
   }
 
   const handleNext = () => {
@@ -552,15 +643,24 @@ export default function AppointmentForm({
             <div className="space-y-8">
               <DatePicker 
                 selectedDate={selectedDate}
-                onDateSelect={setSelectedDate}
+                onDateSelect={handleDateSelect}
+                serviceId={selectedService}
+                disabledDates={
+                  selectedService === 'immunization' ? disabledImmunizationDates : undefined
+                }
+                onMonthChange={handleCalendarMonthChange}
               />
               
               <ServiceSelector
                 selectedService={selectedService}
                 onServiceSelect={service => {
+                  const restriction = selectedDate
+                    ? getServiceDateRestriction(service, selectedDate)
+                    : null
                   setSelectedService(service)
                   setSelectedTime(null)
-                  setError(null)
+                  setError(restriction ? formatServiceRestrictionMessage(restriction) : null)
+                  if (restriction) setSelectedDate(null)
                 }}
                 selectedDate={selectedDate}
                 currentBookings={currentBookings}

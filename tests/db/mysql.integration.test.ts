@@ -57,6 +57,20 @@ function nextBookableDate(): string {
   throw new Error('No bookable date found in the test window')
 }
 
+function nextWeekday(weekday: number): string {
+  const today = dateUtils.todayInManila()
+  for (let offset = 1; offset <= 90; offset += 1) {
+    const candidate = dateUtils.addDaysISO(today, offset)
+    if (
+      new Date(`${candidate}T00:00:00Z`).getUTCDay() === weekday &&
+      !isHoliday(candidate)
+    ) {
+      return candidate
+    }
+  }
+  throw new Error(`No future weekday ${weekday} found`)
+}
+
 function sequenceToLetters(sequence: number): string {
   return String(sequence)
     .split('')
@@ -217,6 +231,40 @@ describeDb('MySQL 8.0 integration', () => {
     expect(
       await scalar('SELECT COUNT(*) AS value FROM appointment_status_history')
     ).toBe(1)
+  })
+
+  it('accepts immunization only on Wednesday at the database repository boundary', async () => {
+    const wednesday = nextWeekday(3)
+    const input = bookingInput(500, {
+      service_type: 'immunization',
+      appointment_date: wednesday,
+    })
+    const summary = await repository.createAppointment(input, CONTEXT)
+
+    const [appointments] = await testPool.query<RowDataPacket[]>(
+      'SELECT service_id, appointment_date FROM appointments WHERE public_id = ?',
+      [summary.public_id]
+    )
+    expect(appointments[0]?.service_id).toBe('immunization')
+    expect(
+      new Date(appointments[0]?.appointment_date as string | Date)
+        .toISOString()
+        .slice(0, 10)
+    ).toBe(wednesday)
+
+    for (const weekday of [1, 2, 4, 5, 6, 0]) {
+      expect(() =>
+        bookingInput(501, {
+          service_type: 'immunization',
+          appointment_date: nextWeekday(weekday),
+        })
+      ).toThrow(
+        expect.objectContaining({
+          code: 'IMMUNIZATION_WEDNESDAY_ONLY',
+          message: 'Immunization appointments are available on Wednesdays only.',
+        })
+      )
+    }
   })
 
   it('updates appointment status and writes history plus audit records atomically', async () => {

@@ -1,6 +1,7 @@
 import { BACOLOD_HEALTH_FACILITIES, BACOLOD_YAKAP_FACILITIES } from '@/constants/facilities'
 import { holidayName, isHoliday } from '@/constants/phHolidays'
 import {
+  getServiceDateRestriction,
   getServiceDefinition,
   isAppointmentTimeSlot,
   isBookableService,
@@ -207,7 +208,23 @@ export function getAppointmentDateError(date: string): string | null {
   return null
 }
 
-function validateAppointmentDate(date: string): void {
+function validateAppointmentDate(date: string, serviceType?: string): void {
+  if (!isValidISODate(date)) {
+    throw new ValidationError('Appointment date must be a valid date in YYYY-MM-DD format')
+  }
+
+  const today = todayInManila()
+  if (date < today) {
+    throw new ValidationError('Cannot book appointments in the past')
+  }
+
+  if (serviceType) {
+    const restriction = getServiceDateRestriction(serviceType, date)
+    if (restriction) {
+      throw new ValidationError(restriction.errorMessage, restriction.errorCode)
+    }
+  }
+
   const error = getAppointmentDateError(date)
   if (error) throw new ValidationError(error)
 }
@@ -343,7 +360,7 @@ export function parseAndValidateAppointmentInput(
     required: true,
     max: 10,
   })
-  validateAppointmentDate(appointmentDate)
+  validateAppointmentDate(appointmentDate, serviceType)
 
   const rawTime = body.appointment_time
   let appointmentTime: 'AM' | 'PM' | null = null

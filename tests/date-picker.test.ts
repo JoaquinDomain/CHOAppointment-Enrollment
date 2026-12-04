@@ -17,9 +17,11 @@ let root: Root
 interface HarnessProps {
   initialDate: string | null
   onSelected?: (date: string) => void
+  serviceId?: string | null
+  disabledDates?: ReadonlySet<string>
 }
 
-function Harness({ initialDate, onSelected }: HarnessProps) {
+function Harness({ initialDate, onSelected, serviceId, disabledDates }: HarnessProps) {
   const [selectedDate, setSelectedDate] = useState<string | null>(initialDate)
 
   return createElement(DatePicker, {
@@ -30,15 +32,22 @@ function Harness({ initialDate, onSelected }: HarnessProps) {
     },
     minDate: MIN_DATE,
     maxDate: MAX_DATE,
+    serviceId,
+    disabledDates,
   })
 }
 
-function renderPicker(initialDate: string | null, onSelected?: (date: string) => void) {
+function renderPicker(
+  initialDate: string | null,
+  onSelected?: (date: string) => void,
+  serviceId?: string | null,
+  disabledDates?: ReadonlySet<string>
+) {
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
   act(() => {
-    root.render(createElement(Harness, { initialDate, onSelected }))
+    root.render(createElement(Harness, { initialDate, onSelected, serviceId, disabledDates }))
   })
 }
 
@@ -183,5 +192,82 @@ describe('DatePicker selected-date highlight', () => {
     expect(className).toContain('bg-emerald-600')
     expect(className).toContain('ring-2')
     expect(className).toContain('ring-emerald-500')
+  })
+
+  it('restricts immunization to Wednesdays and focuses the calendar after an invalid pick', async () => {
+    const onSelected = vi.fn()
+    renderPicker('2026-11-18', onSelected, 'immunization')
+
+    const monday = getDayButton('2026-11-16')
+    const wednesday = getDayButton('2026-11-18')
+
+    expect(monday.disabled).toBe(false)
+    expect(monday.getAttribute('aria-disabled')).toBe('true')
+    expect(monday.dataset.serviceRestricted).toBe('true')
+    expect(wednesday.getAttribute('aria-disabled')).toBeNull()
+    expect(wednesday.dataset.selected).toBe('true')
+
+    await click(monday)
+
+    expect(onSelected).not.toHaveBeenCalled()
+    expect(container.textContent).toContain(
+      'Immunization appointments are available on Wednesdays only.'
+    )
+    expect(getDayButton('2026-11-18').dataset.selected).toBe('true')
+    expect(document.activeElement).toBe(container.querySelector('#appointment-calendar'))
+
+    await click(wednesday)
+    expect(onSelected).toHaveBeenCalledWith('2026-11-18')
+  })
+
+  it('keeps other services on the existing weekday calendar', async () => {
+    const onSelected = vi.fn()
+    renderPicker(null, onSelected, 'consultation')
+
+    const monday = getDayButton('2026-11-16')
+    expect(monday.disabled).toBe(false)
+    expect(monday.getAttribute('aria-disabled')).toBeNull()
+
+    await click(monday)
+    expect(onSelected).toHaveBeenCalledWith('2026-11-16')
+  })
+
+  it('disables a fully booked Wednesday', async () => {
+    const onSelected = vi.fn()
+    renderPicker(
+      null,
+      onSelected,
+      'immunization',
+      new Set(['2026-11-18'])
+    )
+
+    const wednesday = getDayButton('2026-11-18')
+    expect(wednesday.disabled).toBe(true)
+    expect(wednesday.getAttribute('aria-disabled')).toBe('true')
+    expect(wednesday.title).toBe('Fully booked')
+
+    await click(wednesday)
+    expect(onSelected).not.toHaveBeenCalled()
+  })
+
+  it('rejects a non-Wednesday typed date without replacing the selected date', async () => {
+    const onSelected = vi.fn()
+    renderPicker('2026-11-18', onSelected, 'immunization')
+
+    const input = container.querySelector('#appointment-date') as HTMLInputElement
+    const setValue = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value'
+    )?.set
+    setValue?.call(input, '2026-11-16')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+
+    expect(onSelected).not.toHaveBeenCalled()
+    expect(container.textContent).toContain(
+      'Immunization appointments are available on Wednesdays only.'
+    )
+    expect(getDayButton('2026-11-18').dataset.selected).toBe('true')
+    expect(document.activeElement).toBe(container.querySelector('#appointment-calendar'))
   })
 })

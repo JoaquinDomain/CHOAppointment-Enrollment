@@ -1,3 +1,12 @@
+export interface ServiceSchedulingRule {
+  /** JavaScript weekday numbers: 0 = Sunday, 1 = Monday, ... 6 = Saturday. */
+  allowedWeekdays: readonly number[]
+  errorCode: string
+  errorMessage: string
+  /** Optional user-facing next step appended by the calendar UI. */
+  errorHelp?: string
+}
+
 export interface LaboratoryServiceDefinition {
   id: string
   name: string
@@ -5,6 +14,7 @@ export interface LaboratoryServiceDefinition {
   requiresTimeSlot: boolean
   description: string
   externalUrl?: string
+  schedulingRule?: ServiceSchedulingRule
 }
 
 export const LABORATORY_SERVICES: readonly LaboratoryServiceDefinition[] = [
@@ -35,6 +45,12 @@ export const LABORATORY_SERVICES: readonly LaboratoryServiceDefinition[] = [
     dailySlots: 30,
     requiresTimeSlot: false,
     description: 'Vaccination services',
+    schedulingRule: {
+      allowedWeekdays: [3],
+      errorCode: 'IMMUNIZATION_WEDNESDAY_ONLY',
+      errorMessage: 'Immunization appointments are available on Wednesdays only.',
+      errorHelp: 'Please select a Wednesday.',
+    },
   },
   {
     id: 'prenatal',
@@ -108,6 +124,52 @@ export function getServiceName(serviceId: string): string {
 export function isBookableService(serviceId: string): boolean {
   const service = getServiceDefinition(serviceId)
   return Boolean(service && !service.externalUrl && service.dailySlots > 0)
+}
+
+export function getServiceSchedulingRule(
+  serviceId: string
+): ServiceSchedulingRule | undefined {
+  return getServiceDefinition(serviceId)?.schedulingRule
+}
+
+/**
+ * Returns the service-specific restriction for an ISO calendar date, or null
+ * when the date is allowed. This intentionally does not apply global weekday
+ * rules; a service without a schedulingRule keeps the existing behaviour.
+ */
+export function getServiceDateRestriction(
+  serviceId: string,
+  isoDate: string
+): ServiceSchedulingRule | null {
+  const rule = getServiceSchedulingRule(serviceId)
+  if (!rule) return null
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate)
+  if (!match) return null
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null
+  }
+
+  return rule.allowedWeekdays.includes(date.getUTCDay()) ? null : rule
+}
+
+export function isServiceDateAllowed(serviceId: string, isoDate: string): boolean {
+  return getServiceDateRestriction(serviceId, isoDate) === null
+}
+
+export function formatServiceRestrictionMessage(
+  rule: ServiceSchedulingRule
+): string {
+  return rule.errorHelp ? `${rule.errorMessage} ${rule.errorHelp}` : rule.errorMessage
 }
 
 export const APPOINTMENT_TIME_SLOTS = ['AM', 'PM'] as const
