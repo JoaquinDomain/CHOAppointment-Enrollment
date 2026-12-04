@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const SCRIPT_ID = 'cf-turnstile-script'
 
 interface RenderOptions {
+  sitekey: string
   callback: (token: string) => void
   'expired-callback': () => void
   'error-callback': () => void
@@ -68,7 +69,11 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-async function mountWidget(onToken: (token: string | null) => void) {
+async function mountWidget(
+  onToken: (token: string | null) => void,
+  onStatus?: (status: string) => void,
+  siteKey?: string,
+) {
   const { default: TurnstileWidget } = await import('@/components/TurnstileWidget')
 
   function Harness() {
@@ -77,7 +82,7 @@ async function mountWidget(onToken: (token: string | null) => void) {
     return createElement(
       'div',
       null,
-      createElement(TurnstileWidget, { onToken, resetKey }),
+      createElement(TurnstileWidget, { onToken, onStatus, siteKey, resetKey }),
       createElement(
         'button',
         { id: 'bump-reset', onClick: () => setResetKey(key => key + 1) },
@@ -137,6 +142,46 @@ describe('TurnstileWidget reset handling', () => {
 
     expect(turnstileApi.reset).toHaveBeenCalledWith('widget-id')
     expect(container.textContent).not.toContain('Human verification could not be loaded')
+  })
+
+  it('resets and clears the token when the challenge expires', async () => {
+    const onToken = vi.fn()
+    const onStatus = vi.fn()
+    await mountWidget(onToken, onStatus)
+
+    act(() => {
+      renderOptions?.callback('expiring-token')
+    })
+    expect(onToken).toHaveBeenLastCalledWith('expiring-token')
+
+    act(() => {
+      renderOptions?.['expired-callback']()
+    })
+
+    expect(onToken).toHaveBeenLastCalledWith(null)
+    expect(onStatus).toHaveBeenCalledWith('expired')
+    expect(turnstileApi.reset).toHaveBeenCalledWith('widget-id')
+  })
+
+  it('uses the server-supplied site key at runtime', async () => {
+    const onToken = vi.fn()
+    await mountWidget(onToken, undefined, 'runtime-site-key')
+
+    expect(renderOptions?.sitekey).toBe('runtime-site-key')
+  })
+
+  it('keeps the failure visible and clears the token when the widget errors', async () => {
+    const onToken = vi.fn()
+    const onStatus = vi.fn()
+    await mountWidget(onToken, onStatus)
+
+    act(() => {
+      renderOptions?.['error-callback']()
+    })
+
+    expect(container.textContent).toContain('Human verification could not be loaded')
+    expect(onToken).toHaveBeenLastCalledWith(null)
+    expect(onStatus).toHaveBeenCalledWith('error')
   })
 
   it('keeps the failure visible and clears the token when reset throws', async () => {

@@ -1,7 +1,11 @@
 import { getAppConfig } from '@/server/config/env'
-import { TURNSTILE_ACTION } from '@/constants/turnstile'
+import {
+  TURNSTILE_ACTION,
+  TURNSTILE_ERROR_CODE,
+  TURNSTILE_MESSAGE,
+} from '@/constants/turnstile'
 import { AppError } from '@/server/errors'
-import { logWarn } from '@/server/logging/logger'
+import { logInfo, logWarn } from '@/server/logging/logger'
 
 /**
  * Server-side Cloudflare Turnstile verification for public forms.
@@ -35,6 +39,7 @@ export interface TurnstileOutcome {
 export interface TurnstileVerifyDeps {
   fetchImpl?: typeof fetch
   timeoutMs?: number
+  requestId?: string
 }
 
 function isEnabled(): boolean {
@@ -141,10 +146,14 @@ export async function assertTurnstileVerified(
   if (!isEnabled()) return
 
   if (!isWellFormedTurnstileToken(token)) {
+    logWarn('turnstile.token_missing', {
+      requestId: deps.requestId ?? 'unknown',
+      stage: 'request_validation',
+    })
     throw new AppError(
       400,
-      'TURNSTILE_REQUIRED',
-      'Please complete the human verification check and try again.'
+      TURNSTILE_ERROR_CODE.REQUIRED,
+      TURNSTILE_MESSAGE.REQUIRED
     )
   }
 
@@ -153,22 +162,60 @@ export async function assertTurnstileVerified(
     outcome = await verifyTurnstileToken(token, remoteIp, deps)
   } catch (error) {
     logWarn('turnstile.verification_unavailable', {
+      requestId: deps.requestId ?? 'unknown',
+      stage: 'siteverify_request',
       errorMessage: error instanceof Error ? error.message.slice(0, 200) : 'unknown',
     })
     throw new AppError(
       503,
-      'VERIFICATION_UNAVAILABLE',
-      'Human verification is temporarily unavailable. Please try again later.',
+      TURNSTILE_ERROR_CODE.UNAVAILABLE,
+      TURNSTILE_MESSAGE.UNAVAILABLE,
       { expose: true }
     )
   }
 
   if (!outcome.success) {
-    logWarn('turnstile.token_rejected', { errorCodes: outcome.errorCodes.join(',') })
+    const errorCodes = outcome.errorCodes.join(',')
+
+    if (outcome.errorCodes.includes('timeout-or-duplicate')) {
+      logWarn('turnstile.token_expired_or_duplicate', {
+        requestId: deps.requestId ?? 'unknown',
+        stage: 'siteverify_response',
+        errorCodes,
+      })
+      throw new AppError(
+        400,
+        TURNSTILE_ERROR_CODE.RETRY_REQUIRED,
+        TURNSTILE_MESSAGE.RETRY_REQUIRED
+      )
+    }
+
+    if (outcome.errorCodes.includes('invalid-input-secret')) {
+      // A bad server secret is an operator/configuration fault. Do not expose
+      // the Cloudflare detail or make the patient believe their challenge was
+      // invalid.
+      logWarn('turnstile.configuration_error', {
+        requestId: deps.requestId ?? 'unknown',
+        stage: 'siteverify_response',
+        errorCodes,
+      })
+      throw new AppError(
+        503,
+        TURNSTILE_ERROR_CODE.UNAVAILABLE,
+        TURNSTILE_MESSAGE.UNAVAILABLE,
+        { expose: true }
+      )
+    }
+
+    logWarn('turnstile.token_rejected', {
+      requestId: deps.requestId ?? 'unknown',
+      stage: 'siteverify_response',
+      errorCodes,
+    })
     throw new AppError(
       400,
-      'TURNSTILE_FAILED',
-      'Human verification failed. Please try again.'
+      TURNSTILE_ERROR_CODE.FAILED,
+      TURNSTILE_MESSAGE.FAILED
     )
   }
 
@@ -177,13 +224,20 @@ export async function assertTurnstileVerified(
   // considers it valid.
   if (outcome.action !== TURNSTILE_ACTION) {
     logWarn('turnstile.action_mismatch', {
+      requestId: deps.requestId ?? 'unknown',
+      stage: 'siteverify_response',
       receivedAction: outcome.action ?? 'none',
       expectedAction: TURNSTILE_ACTION,
     })
     throw new AppError(
       400,
-      'TURNSTILE_FAILED',
-      'Human verification failed. Please try again.'
+      TURNSTILE_ERROR_CODE.FAILED,
+      TURNSTILE_MESSAGE.FAILED
     )
   }
+
+  logInfo('turnstile.verified', {
+    requestId: deps.requestId ?? 'unknown',
+    stage: 'siteverify_response',
+  })
 }

@@ -191,7 +191,6 @@ describe('appointment Turnstile retry flow', () => {
     const postedBodies: Record<string, unknown>[] = []
     const postResponses = [
       jsonResponse({ error: 'Human verification failed. Please try again.' }, false),
-      jsonResponse({ error: 'Human verification failed. Please try again.' }, false),
       jsonResponse({ public_id: 'APT-100', qr_url: 'https://example.test/qr/APT-100' }),
     ]
 
@@ -216,7 +215,17 @@ describe('appointment Turnstile retry flow', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     act(() => {
-      root?.render(createElement(AppointmentForm))
+      root?.render(
+        createElement(
+          AppointmentForm as unknown as (
+            props: import('@/components/AppointmentForm').AppointmentFormProps
+          ) => ReactNode,
+          {
+            turnstileEnabled: true,
+            turnstileSiteKey: 'test-site-key',
+          }
+        )
+      )
     })
 
     await click('#pick-date')
@@ -236,18 +245,21 @@ describe('appointment Turnstile retry flow', () => {
 
     await click('#save-appointment')
 
-    expect(postedBodies).toHaveLength(2)
-    expect(postedBodies[1]).not.toHaveProperty('turnstile_token')
-    expect(container.querySelector('#reset-key')?.textContent).toBe('2')
+    // The parent must not send a second request with no token. The form stays
+    // open and the patient-entered data remains available for the retry.
+    expect(postedBodies).toHaveLength(1)
+    expect(container.textContent).toContain('Please complete the human verification check')
+    expect(container.querySelector('#reset-key')?.textContent).toBe('1')
+    expect(container.querySelector('#saved-enrollment')?.textContent).toBe('Ada')
 
     await click('#emit-token')
 
-    expect(container.querySelector('#reset-key')?.textContent).toBe('2')
+    expect(container.querySelector('#reset-key')?.textContent).toBe('1')
 
     await click('#save-appointment')
 
-    expect(postedBodies).toHaveLength(3)
-    expect(postedBodies[2].turnstile_token).toBe('token-2')
+    expect(postedBodies).toHaveLength(2)
+    expect(postedBodies[1].turnstile_token).toBe('token-2')
     expect(container.textContent).toContain('Appointment confirmed')
     expect(container.textContent).toContain('APT-100')
     expect(container.textContent).toContain('November 20, 2026')

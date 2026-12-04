@@ -5,7 +5,12 @@ import type { NextRequest } from 'next/server'
 const SESSION_COOKIE_NAMES = ['__Host-cho_admin_session', 'cho_admin_session']
 
 const isDevelopment = process.env.NODE_ENV !== 'production'
-const turnstileEnabled = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim())
+const runtimeEnv = (
+  globalThis as { process?: { env?: Record<string, string | undefined> } }
+).process?.env
+const turnstileEnabled = Boolean(
+  runtimeEnv?.['NEXT_PUBLIC_TURNSTILE_SITE_KEY']?.trim()
+)
 
 /**
  * Content Security Policy.

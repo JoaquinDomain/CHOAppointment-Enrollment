@@ -58,7 +58,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
     const body = await readJsonBody(request, 24 * 1024)
 
-    await assertTurnstileVerified(body.turnstile_token, ip)
+    await assertTurnstileVerified(body.turnstile_token, ip, { requestId })
 
     const result = await getAppointmentService().create(body, {
       ip,

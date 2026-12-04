@@ -153,7 +153,57 @@ describe('Turnstile server-side verification', () => {
     ).rejects.toMatchObject({ status: 400, code: 'TURNSTILE_FAILED' })
   })
 
-  it('exposes a safe message when the verification service is unavailable', async () => {
+  it('tells the patient to verify again when the token expired or was already used', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ success: false, 'error-codes': ['timeout-or-duplicate'] })
+    )
+
+    await expect(
+      assertTurnstileVerified('token-value', null, {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      })
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'TURNSTILE_RETRY_REQUIRED',
+      message: expect.stringMatching(/expired or was already used/i),
+    })
+  })
+
+  it('does not expose a bad server secret or treat it as a patient failure', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ success: false, 'error-codes': ['invalid-input-secret'] })
+    )
+
+    const error = await assertTurnstileVerified('token-value', null, {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    }).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(AppError)
+    expect((error as AppError).status).toBe(503)
+    expect((error as AppError).code).toBe('VERIFICATION_UNAVAILABLE')
+    expect((error as AppError).message).toMatch(/temporarily unavailable/i)
+    expect((error as AppError).message).not.toMatch(/invalid-input-secret/i)
+  })
+
+  it('fails closed when the Siteverify request times out', async () => {
+    const fetchImpl = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'))
+          })
+        })
+    )
+
+    await expect(
+      assertTurnstileVerified('token-value', null, {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        timeoutMs: 1,
+      })
+    ).rejects.toMatchObject({ status: 503, code: 'VERIFICATION_UNAVAILABLE' })
+  })
+
+  it('continues to expose a safe message when the verification service is unavailable', async () => {
     const fetchImpl = vi.fn(async () => {
       throw new Error('network down')
     })

@@ -140,7 +140,13 @@ export function getAppConfig(): AppConfig {
 
   const turnstileEnabled = readBoolean('TURNSTILE_ENABLED', false)
   const turnstileSecretKey = process.env.TURNSTILE_SECRET_KEY?.trim() || ''
-  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || ''
+  // Read the public key through the global process object. Turbopack inlines
+  // static `process.env.NEXT_PUBLIC_*` references at build time; doing so here
+  // would make a runtime-only Turnstile enablement impossible.
+  const runtimeEnv = (
+    globalThis as { process?: { env?: Record<string, string | undefined> } }
+  ).process?.env
+  const turnstileSiteKey = runtimeEnv?.['NEXT_PUBLIC_TURNSTILE_SITE_KEY']?.trim() || ''
 
   if (turnstileEnabled && !turnstileSecretKey) {
     throw new Error('TURNSTILE_SECRET_KEY is required when TURNSTILE_ENABLED is true')

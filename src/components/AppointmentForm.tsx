@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import Image from 'next/image'
 import { AlertTriangle, ArrowRight, CheckCircle } from 'lucide-react'
 import DatePicker from './DatePicker'
@@ -9,7 +9,7 @@ import EnrollmentModal, { type EnrollmentData } from './EnrollmentModal'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { getServiceDefinition, getServiceName } from '@/constants/services'
 import PrivacyPolicyLink from '@/components/PrivacyPolicyLink'
-import TurnstileWidget from '@/components/TurnstileWidget'
+import TurnstileWidget, { type TurnstileStatus } from '@/components/TurnstileWidget'
 import { scrollFieldIntoView } from '@/lib/formErrorFocus'
 
 const HERO_IMAGES = [
@@ -22,7 +22,19 @@ const HERO_IMAGES = [
 const HERO_INTERVAL_MS = 4000
 const HERO_TRANSITION_MS = 1500
 
-export default function AppointmentForm() {
+export interface AppointmentFormProps {
+  turnstileEnabled?: boolean
+  turnstileSiteKey?: string
+}
+
+export default function AppointmentForm({
+  turnstileEnabled,
+  turnstileSiteKey,
+}: AppointmentFormProps = {}) {
+  const turnstileActive =
+    turnstileEnabled ?? Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim())
+  const turnstileKey =
+    turnstileSiteKey ?? process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ''
   const [step, setStep] = useState(1)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [selectedService, setSelectedService] = useState<string | null>(null)
@@ -39,7 +51,22 @@ export default function AppointmentForm() {
   > | null>(null)
   const [loadedDate, setLoadedDate] = useState<string | null>(null)
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+  const [turnstileHint, setTurnstileHint] = useState<string | null>(null)
   const [turnstileResetKey, setTurnstileResetKey] = useState(0)
+  const submittingRef = useRef(false)
+  const handleTurnstileStatus = useCallback((status: TurnstileStatus) => {
+    if (status === 'ready') {
+      setTurnstileHint(null)
+    } else if (status === 'expired') {
+      setTurnstileHint(
+        'Your verification expired. Please complete the human verification check again.'
+      )
+    } else if (status === 'error') {
+      setTurnstileHint(
+        'Human verification could not be loaded. Please refresh the page and try again.'
+      )
+    }
+  }, [])
   const [heroIndex, setHeroIndex] = useState(0)
   const [heroPrev, setHeroPrev] = useState<number | null>(null)
   const [heroPaused, setHeroPaused] = useState(false)
@@ -163,15 +190,24 @@ export default function AppointmentForm() {
   const handleEnrollmentClose = () => {
     setStep(1)
     setError(null)
+    setTurnstileHint(null)
   }
 
   const submitAppointmentWithData = async (data: EnrollmentData): Promise<boolean> => {
+    if (submittingRef.current) return false
     if (!selectedService || !selectedDate) {
       setError('Please complete the date and service selection first')
       setStep(1)
       return false
     }
 
+    if (turnstileActive && !turnstileToken) {
+      setTurnstileHint('Please complete the human verification check before submitting.')
+      setError('Please complete the human verification check before submitting.')
+      return false
+    }
+
+    submittingRef.current = true
     setError(null)
 
     try {
@@ -215,18 +251,39 @@ export default function AppointmentForm() {
 
       const result = await response.json().catch(() => null)
       if (!response.ok) {
-        throw new Error(result?.error || 'Failed to create appointment')
+        const apiError = new Error(
+          result?.error || 'Failed to create appointment'
+        ) as Error & { code?: string }
+        apiError.code = typeof result?.code === 'string' ? result.code : undefined
+        throw apiError
       }
 
+      // A Turnstile token is single-use. Drop the reference immediately after
+      // a successful exchange so a later render can never submit it again.
+      setTurnstileToken(null)
       setAppointmentId(result.public_id || null)
       setQrUrl(result.qr_url || null)
       setShowConfirmation(true)
       return true
     } catch (err) {
+      const code = (err as Error & { code?: string }).code
       setTurnstileToken(null)
       setTurnstileResetKey(key => key + 1)
+      if (
+        code === 'TURNSTILE_RETRY_REQUIRED' ||
+        code === 'TURNSTILE_REQUIRED' ||
+        code === 'TURNSTILE_FAILED'
+      ) {
+        setTurnstileHint(
+          code === 'TURNSTILE_RETRY_REQUIRED'
+            ? 'Your verification expired or was already used. Please complete the verification again.'
+            : 'Please complete the human verification check again.'
+        )
+      }
       setError(err instanceof Error ? err.message : 'Failed to create appointment')
       return false
+    } finally {
+      submittingRef.current = false
     }
   }
 
@@ -261,6 +318,7 @@ export default function AppointmentForm() {
     setServiceStates(null)
     setLoadedDate(null)
     setTurnstileToken(null)
+    setTurnstileHint(null)
     setError(null)
   }
 
@@ -549,9 +607,13 @@ export default function AppointmentForm() {
                 onSave={handleEnrollmentSave}
                 initialData={enrollmentData ?? undefined}
                 selectedService={selectedService}
+                submitDisabled={turnstileActive && !turnstileToken}
+                turnstileHint={turnstileHint}
                 turnstileWidget={
                   <TurnstileWidget
                     onToken={setTurnstileToken}
+                    onStatus={handleTurnstileStatus}
+                    siteKey={turnstileKey}
                     resetKey={turnstileResetKey}
                   />
                 }

@@ -102,6 +102,8 @@ interface EnrollmentModalProps {
   selectedService?: string | null
   printOnly?: boolean
   turnstileWidget?: ReactNode
+  turnstileHint?: string | null
+  submitDisabled?: boolean
 }
 
 export default function EnrollmentModal({
@@ -112,7 +114,9 @@ export default function EnrollmentModal({
   inline = false,
   selectedService,
   printOnly = false,
-  turnstileWidget
+  turnstileWidget,
+  turnstileHint,
+  submitDisabled = false,
 }: EnrollmentModalProps) {
   const [formData, setFormData] = useState<EnrollmentData>({
     lastName: '',
@@ -245,7 +249,7 @@ export default function EnrollmentModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (saving || printOnly || submittingRef.current) return
+    if (saving || printOnly || submittingRef.current || submitDisabled) return
 
     const errors = validateEnrollment(formData)
     if (errors.length > 0) {
@@ -845,8 +849,16 @@ export default function EnrollmentModal({
               </div>
             </div>
             {!printOnly && turnstileWidget ? (
-              <div className="no-print flex w-full justify-center pt-3">
+              <div className="no-print flex w-full flex-col items-center gap-1 pt-3">
                 <div className="w-full max-w-sm">{turnstileWidget}</div>
+                {turnstileHint ? (
+                  <p
+                    role="status"
+                    className="w-full max-w-sm text-center text-xs font-medium text-amber-700"
+                  >
+                    {turnstileHint}
+                  </p>
+                ) : null}
               </div>
             ) : null}
             {/* Print-only Clinical Information — hidden on screen, rendered only in print.
@@ -992,7 +1004,7 @@ export default function EnrollmentModal({
               </button>
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || submitDisabled}
                 className="flex-[2] px-3 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-bold shadow-md shadow-emerald-600/25 transition hover:bg-emerald-700 active:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {saving ? 'Booking…' : 'Save & Book Appointment'}
