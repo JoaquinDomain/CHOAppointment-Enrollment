@@ -149,7 +149,7 @@ The authoritative schema is `mysql/migrations/`, tracked in `schema_migrations`.
 
 Service capacities are seeded from the migrations and can be adjusted in MySQL. Re-running the seed updates names and descriptions but does not overwrite `daily_capacity`.
 
-Database architecture, pooling, integrity rules, permissions, and backup guidance are in [`docs/DATABASE.md`](docs/DATABASE.md). Migration rules and the production procedure are in [`docs/DATABASE_MIGRATION.md`](docs/DATABASE_MIGRATION.md). The MICT provisioning and deployment guide is in [`docs/MICT_DEPLOYMENT.md`](docs/MICT_DEPLOYMENT.md).
+Database architecture, pooling, integrity rules, permissions, and backup guidance are in [`docs/DATABASE.md`](docs/DATABASE.md). Migration rules and the production procedure are in [`docs/DATABASE_MIGRATION.md`](docs/DATABASE_MIGRATION.md). Super Admin record deletion and administrator account deletion are documented in [`docs/SUPERADMIN_RECORD_DELETION.md`](docs/SUPERADMIN_RECORD_DELETION.md). The MICT provisioning and deployment guide is in [`docs/MICT_DEPLOYMENT.md`](docs/MICT_DEPLOYMENT.md).
 
 ## Routes
 
@@ -169,7 +169,8 @@ Database architecture, pooling, integrity rules, permissions, and backup guidanc
 | `GET /api/appointments`, `GET/PATCH /api/admin/appointments/[id]` | Admin list, detail, status updates |
 | `POST /api/admin/scan` | Validate a scanned QR token |
 | `GET /api/admin/services`, `PATCH /api/admin/services/[id]` | List services; update capacity and activation |
-| `GET/POST /api/admin/users`, `PATCH /api/admin/users/[id]` | Administrator management (Super Admin only) |
+| `GET/POST /api/admin/users`, `PATCH/DELETE /api/admin/users/[id]` | Administrator management and deletion (Super Admin only) |
+| `DELETE /api/admin/patients/[id]` | Anonymise a patient record and cancel active appointments (Super Admin only) |
 | `GET /api/admin/audit-logs?limit=100` | Administrative audit entries (Super Admin only) |
 
 ## Scripts
@@ -262,6 +263,7 @@ cho-appointment-system/
 ├── docs/
 │   ├── DATABASE.md                 # Schema, integrity, pooling, permissions, backup
 │   ├── DATABASE_MIGRATION.md       # Migration rules and production procedure
+│   ├── SUPERADMIN_RECORD_DELETION.md # Super Admin deletion and anonymisation
 │   ├── MICT_DEPLOYMENT.md          # Rocky Linux 9.9 / MySQL 8.0.43 deployment guide
 │   ├── SECURITY.md                 # Security assessment and hardening report
 │   └── PRIVACY_POLICY_REVIEW.md     # Policy vs. actual data collection review

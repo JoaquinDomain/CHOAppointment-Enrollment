@@ -1,12 +1,12 @@
 import { hashPassword } from '@/server/auth/password'
 import { NotFoundError } from '@/server/errors'
+import { isValidRecordId, parseDeletionReason } from '@/server/utils/deletion'
 import type { AdminAuditEntry, AdminUser } from '@/types/admin'
 import type {
   AdminUserAuditContext,
   AdminUserRepository,
 } from './admin-user.repository'
 import {
-  isValidAdminId,
   parseAdminUserCreateInput,
   parseAdminUserUpdateInput,
   parseAuditLimit,
@@ -45,7 +45,7 @@ export class AdminUserService {
     body: Record<string, unknown>,
     audit: AdminUserAuditContext
   ): Promise<AdminUser> {
-    if (!isValidAdminId(id)) {
+    if (!isValidRecordId(id)) {
       throw new NotFoundError('Administrator not found')
     }
 
@@ -64,6 +64,19 @@ export class AdminUserService {
       },
       audit
     )
+  }
+
+  async delete(
+    id: string,
+    body: Record<string, unknown>,
+    audit: AdminUserAuditContext
+  ): Promise<AdminUser> {
+    if (!isValidRecordId(id)) {
+      throw new NotFoundError('Administrator not found')
+    }
+
+    const reason = parseDeletionReason(body)
+    return this.repository.delete(id, reason, audit)
   }
 
   listAudit(limit: unknown): Promise<AdminAuditEntry[]> {

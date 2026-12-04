@@ -32,10 +32,20 @@ const REQUIRED_TABLES = [
 // are checked explicitly so a database that is missing a required column fails
 // verification instead of breaking the administrator management APIs at
 // runtime.
-const REQUIRED_COLUMNS = [{ table: 'administrators', column: 'display_name' }]
+const REQUIRED_COLUMNS = [
+  { table: 'administrators', column: 'display_name' },
+  { table: 'administrators', column: 'deleted_at' },
+  { table: 'administrators', column: 'deleted_by' },
+  { table: 'administrators', column: 'deletion_reason' },
+  { table: 'patients', column: 'deleted_at' },
+  { table: 'patients', column: 'deleted_by' },
+  { table: 'patients', column: 'deletion_reason' },
+]
 
 const REQUIRED_INDEXES = [
   { table: 'administrators', index: 'idx_administrators_role_active' },
+  { table: 'administrators', index: 'idx_administrators_deleted_at' },
+  { table: 'patients', index: 'idx_patients_deleted_at' },
 ]
 
 const MIGRATIONS_TABLE_SQL = `

@@ -29,6 +29,7 @@ interface AdminUserRow extends RowDataPacket {
   display_name: string | null
   role: AdminUserRole
   is_active: number
+  deleted_at: string | null
   created_at: string
   updated_at: string
   last_login_at: string | null
@@ -55,7 +56,7 @@ interface ActiveAdminRow extends RowDataPacket {
 }
 
 const ADMIN_SELECT = `
-  SELECT id, username, display_name, role, is_active, created_at, updated_at, last_login_at
+  SELECT id, username, display_name, role, is_active, deleted_at, created_at, updated_at, last_login_at
     FROM administrators
 `
 
@@ -121,7 +122,7 @@ export class MySqlAdminUserRepository implements AdminUserRepository {
 
   async list(): Promise<AdminUser[]> {
     const rows = await dbQuery<AdminUserRow[]>(
-      `${ADMIN_SELECT} ORDER BY username ASC, id ASC`
+      `${ADMIN_SELECT} WHERE deleted_at IS NULL ORDER BY username ASC, id ASC`
     )
     return rows.map(mapUser)
   }
@@ -131,7 +132,8 @@ export class MySqlAdminUserRepository implements AdminUserRepository {
       `SELECT COUNT(*) AS count
          FROM administrators
         WHERE role = 'superadmin'
-          AND is_active = 1`
+          AND is_active = 1
+          AND deleted_at IS NULL`
     )
     return Number(rows[0]?.count ?? 0)
   }
@@ -191,7 +193,7 @@ export class MySqlAdminUserRepository implements AdminUserRepository {
     return this.runTransaction(async connection => {
       const currentRows = await executeOn<AdminUserRow[]>(
         connection,
-        `${ADMIN_SELECT} WHERE id = ? LIMIT 1 FOR UPDATE`,
+        `${ADMIN_SELECT} WHERE id = ? AND deleted_at IS NULL LIMIT 1 FOR UPDATE`,
         [id]
       )
       const current = currentRows[0]
@@ -221,6 +223,7 @@ export class MySqlAdminUserRepository implements AdminUserRepository {
              FROM administrators
             WHERE role = 'superadmin'
               AND is_active = 1
+              AND deleted_at IS NULL
             FOR UPDATE`
         )
         if (activeSuperAdmins.length <= 1) {
@@ -352,6 +355,101 @@ export class MySqlAdminUserRepository implements AdminUserRepository {
     })
   }
 
+  async delete(
+    id: string,
+    reason: string,
+    audit: AdminUserAuditContext
+  ): Promise<AdminUser> {
+    return this.runTransaction(async connection => {
+      const currentRows = await executeOn<AdminUserRow[]>(
+        connection,
+        `${ADMIN_SELECT} WHERE id = ? AND deleted_at IS NULL LIMIT 1 FOR UPDATE`,
+        [id]
+      )
+      const current = currentRows[0]
+      if (!current || current.deleted_at !== null) {
+        throw new NotFoundError('Administrator not found')
+      }
+
+      const currentId = Number(current.id)
+      if (currentId === audit.adminId) {
+        throw new ConflictError(
+          'You cannot delete your own account',
+          'SELF_DELETION'
+        )
+      }
+
+      const removesActiveSuperAdmin = current.role === 'superadmin' && current.is_active === 1
+      if (removesActiveSuperAdmin) {
+        // Lock every active Super Admin so two concurrent deletions cannot each
+        // observe two remaining administrators and remove the last two.
+        const activeSuperAdmins = await executeOn<ActiveAdminRow[]>(
+          connection,
+          `SELECT id
+             FROM administrators
+            WHERE role = 'superadmin'
+              AND is_active = 1
+              AND deleted_at IS NULL
+            FOR UPDATE`
+        )
+        if (activeSuperAdmins.length <= 1) {
+          throw new ConflictError(
+            'The last active super administrator cannot be deleted',
+            'LAST_SUPER_ADMIN'
+          )
+        }
+      }
+
+      await executeOn<ResultSetHeader>(
+        connection,
+        `UPDATE admin_sessions
+            SET revoked_at = UTC_TIMESTAMP()
+          WHERE admin_id = ?
+            AND revoked_at IS NULL`,
+        [currentId]
+      )
+
+      const deleted = await executeOn<ResultSetHeader>(
+        connection,
+        `UPDATE administrators
+            SET is_active = 0,
+                password_hash = 'deleted',
+                failed_login_count = 0,
+                locked_until = NULL,
+                deleted_at = UTC_TIMESTAMP(),
+                deleted_by = ?,
+                deletion_reason = ?
+          WHERE id = ?
+            AND deleted_at IS NULL`,
+        [audit.adminId, reason, currentId]
+      )
+      if (deleted.affectedRows !== 1) {
+        throw new NotFoundError('Administrator not found')
+      }
+
+      await insertAuditLog(connection, {
+        actorType: 'admin',
+        actorId: audit.adminId,
+        action: 'admin.user.deleted',
+        entityType: 'administrator',
+        entityId: String(currentId),
+        ip: audit.ip,
+        userAgent: audit.userAgent,
+        requestId: audit.requestId,
+        metadata: {
+          target_username: current.username,
+          actor_username: audit.username,
+          target_administrator_id: currentId,
+          previous_role: current.role,
+          deletion_reason: reason,
+          result: 'deleted',
+        },
+      })
+
+      return mapUser({ ...current, is_active: 0 })
+    })
+  }
+
   async listAudit(limit: number): Promise<AdminAuditEntry[]> {
     const rows = await dbQuery<AuditRow[]>(
       `SELECT l.id,
@@ -365,8 +463,9 @@ export class MySqlAdminUserRepository implements AdminUserRepository {
               l.created_at
          FROM audit_logs l
          LEFT JOIN administrators a ON a.id = l.actor_id
-        WHERE l.entity_type = 'administrator'
+        WHERE l.entity_type IN ('administrator', 'patient')
            OR l.action LIKE 'admin.user.%'
+           OR l.action = 'admin.patient.deleted'
         ORDER BY l.created_at DESC, l.id DESC
         LIMIT ?`,
       [limit]

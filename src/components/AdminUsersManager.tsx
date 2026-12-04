@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
   Power,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   UserPlus,
   Users,
   XCircle,
@@ -69,6 +70,8 @@ const ACTION_LABELS: Record<string, string> = {
   'admin.user.password_reset': 'Password reset',
   'admin.user.activated': 'Account activated',
   'admin.user.deactivated': 'Account deactivated',
+  'admin.user.deleted': 'Administrator deleted',
+  'admin.patient.deleted': 'Patient record deleted',
   'admin.user.role_changed': 'Role changed',
   'admin.user.bootstrap_promoted': 'Bootstrapped to Super Admin',
   'administrator.provisioned': 'Provisioned by CLI',
@@ -144,6 +147,14 @@ function describeMetadata(entry: AdminAuditEntry): string {
   if (entry.action === 'admin.user.password_reset') {
     return 'Sign-in credentials replaced'
   }
+  if (entry.action === 'admin.user.deleted') {
+    const reason = metadata.deletion_reason
+    return reason ? `Reason: ${String(reason).slice(0, 100)}` : 'Account removed'
+  }
+  if (entry.action === 'admin.patient.deleted') {
+    const reason = metadata.deletion_reason
+    return reason ? `Reason: ${String(reason).slice(0, 100)}` : 'Patient anonymised'
+  }
   return ''
 }
 
@@ -186,6 +197,11 @@ export default function AdminUsersManager({
   const [editError, setEditError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null)
+  const [deleteReason, setDeleteReason] = useState('')
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const deleteReasonRef = useRef<HTMLTextAreaElement>(null)
 
   const adminFetch = useCallback(
     async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -450,6 +466,70 @@ export default function AdminUsersManager({
       run: () => void performUpdate(payload, successMessage),
     })
   }
+
+  const openDelete = (user: AdminUser) => {
+    setDeleteTarget(user)
+    setDeleteReason('')
+    setDeleteError(null)
+  }
+
+  const closeDelete = () => {
+    if (deleting) return
+    setDeleteTarget(null)
+    setDeleteReason('')
+    setDeleteError(null)
+  }
+
+  const performDelete = async () => {
+    if (!deleteTarget || deleting) return
+
+    const reason = deleteReason.trim()
+    if (reason.length < 5) {
+      setDeleteError('Enter a deletion reason of at least 5 characters')
+      return
+    }
+
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      const response = await adminFetch(`/api/admin/users/${deleteTarget.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      })
+      const payload = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(payload?.error || 'Failed to delete administrator')
+      }
+
+      setNotice(`Administrator "${deleteTarget.username}" was deleted.`)
+      setDeleteTarget(null)
+      setDeleteReason('')
+      reload()
+    } catch (deleteFailure) {
+      setDeleteError(
+        deleteFailure instanceof Error
+          ? deleteFailure.message
+          : 'Failed to delete administrator'
+      )
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!deleteTarget) return
+    deleteReasonRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !deleting) {
+        setDeleteTarget(null)
+        setDeleteReason('')
+        setDeleteError(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [deleteTarget, deleting])
 
   const activeAdmins = users.filter(user => user.is_active).length
 
@@ -817,12 +897,36 @@ export default function AdminUsersManager({
                         {formatDateTime(user.created_at)}
                       </td>
                       <td className="whitespace-nowrap px-6 py-4 text-right text-sm">
-                        <button
-                          onClick={() => openEditor(user)}
-                          className="font-bold text-emerald-600 hover:text-emerald-800"
-                        >
-                          Edit
-                        </button>
+                        <div className="flex items-center justify-end gap-3">
+                          <button
+                            onClick={() => openEditor(user)}
+                            className="font-bold text-emerald-600 hover:text-emerald-800"
+                          >
+                            Edit
+                          </button>
+                          {user.id !== currentAdminId && (
+                            <button
+                              type="button"
+                              onClick={() => openDelete(user)}
+                              disabled={
+                                user.role === 'superadmin' &&
+                                user.is_active &&
+                                activeSuperadminCount <= 1
+                              }
+                              className="inline-flex items-center gap-1 font-bold text-red-700 hover:text-red-900 disabled:cursor-not-allowed disabled:text-slate-400"
+                              title={
+                                user.role === 'superadmin' &&
+                                user.is_active &&
+                                activeSuperadminCount <= 1
+                                  ? 'The last active Super Admin cannot be deleted'
+                                  : `Delete ${user.username}`
+                              }
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1075,6 +1179,109 @@ export default function AdminUsersManager({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-admin-title"
+            className="w-full max-w-lg rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4">
+              <div>
+                <h2
+                  id="delete-admin-title"
+                  className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900"
+                >
+                  <Trash2 className="h-5 w-5 text-red-600" />
+                  Delete administrator
+                </h2>
+                <p className="mt-1 text-xs font-medium text-slate-500">
+                  This is permanent account removal, not deactivation.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeDelete}
+                disabled={deleting}
+                className="rounded-lg p-2 transition hover:bg-slate-100 disabled:opacity-50"
+                aria-label="Close delete administrator dialog"
+              >
+                <XCircle className="h-5 w-5 text-slate-500" />
+              </button>
+            </div>
+
+            <div className="p-6">
+              {deleteError && (
+                <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                  <span>{deleteError}</span>
+                </div>
+              )}
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-500">
+                  Account to delete
+                </p>
+                <p className="mt-1 text-sm font-extrabold text-slate-900">
+                  {deleteTarget.username}
+                  {deleteTarget.display_name ? (
+                    <span className="font-medium text-slate-600"> · {deleteTarget.display_name}</span>
+                  ) : null}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-slate-600">
+                  Role: {ROLE_LABELS[deleteTarget.role]}
+                </p>
+              </div>
+
+              <div className="mt-4">
+                <label htmlFor="delete-admin-reason" className="cho-label">
+                  Deletion reason <span className="text-red-600">*</span>
+                </label>
+                <textarea
+                  id="delete-admin-reason"
+                  required
+                  minLength={5}
+                  maxLength={500}
+                  rows={3}
+                  value={deleteReason}
+                  onChange={event => setDeleteReason(event.target.value)}
+                  ref={deleteReasonRef}
+                  className="cho-input resize-y"
+                  placeholder="Explain why this administrator account is being removed"
+                />
+              </div>
+
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium leading-relaxed text-amber-900">
+                All active sessions will be revoked immediately. The account can no longer sign
+                in, and the username cannot be reused. Audit records are retained. This action
+                cannot be undone from this application.
+              </div>
+
+              <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeDelete}
+                  disabled={deleting}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void performDelete()}
+                  disabled={deleting || deleteReason.trim().length < 5}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {deleting ? 'Deleting…' : 'Delete account'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

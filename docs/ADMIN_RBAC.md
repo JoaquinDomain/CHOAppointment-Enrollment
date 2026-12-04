@@ -11,7 +11,7 @@ The application has exactly two roles.
 | Role | Database value | Capabilities |
 | --- | --- | --- |
 | `ADMIN` | `admin` | Existing appointment management, laboratory service management, and other existing operational administrator features. |
-| `SUPER_ADMIN` | `superadmin` | Everything an `ADMIN` can do, plus `/admin/users`, administrator creation, profile and role changes, activation/deactivation, password resets, and the administrative audit log. |
+| `SUPER_ADMIN` | `superadmin` | Everything an `ADMIN` can do, plus `/admin/users`, administrator creation, profile and role changes, activation/deactivation, password resets, the administrative audit log, patient-record deletion/anonymisation, and administrator account deletion. |
 
 New and existing administrators default to `ADMIN`. Every authorization check
 is enforced on the server. Hiding a page or button in the browser is only a
@@ -38,6 +38,11 @@ The statements are guarded with `information_schema` checks, so the file is
 safe to execute more than once. Existing accounts, password hashes, sessions,
 appointments, and laboratory services are not modified.
 
+Migration `mysql/migrations/0004_superadmin_record_deletion.sql` adds the
+soft-deletion columns and indexes used by patient-record and administrator
+deletion. See [`SUPERADMIN_RECORD_DELETION.md`](SUPERADMIN_RECORD_DELETION.md)
+for the endpoint contracts, safeguards, audit fields, and deployment checks.
+
 ### Migration prerequisites
 
 1. Confirm the server is MySQL 8.0.16 or newer (the project targets 8.0.43).
@@ -60,10 +65,11 @@ npm run db:migrate:status   # show applied and pending migrations
 npm run db:verify           # verify server, tables, collation, column, index, and pending migrations
 ```
 
-`npm run db:verify` fails when `administrators.display_name` or
-`idx_administrators_role_active` is missing. Application startup performs the
-same schema check (`checkRequiredSchema`) when `DB_VERIFY_ON_STARTUP` is true,
-so a database that skipped the migration cannot start the new code silently.
+`npm run db:verify` fails when the required administrator and patient
+deletion columns or indexes are missing. Application startup performs the same
+schema check (`checkRequiredSchema`) when `DB_VERIFY_ON_STARTUP` is true, so a
+database that skipped migration `0003` or `0004` cannot start the new code
+silently.
 
 ### Database backup and verification
 

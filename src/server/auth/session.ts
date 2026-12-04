@@ -114,6 +114,7 @@ export async function validateAdminSession(token: string): Promise<AdminSession 
         AND s.revoked_at IS NULL
         AND s.expires_at > UTC_TIMESTAMP()
         AND a.is_active = 1
+        AND a.deleted_at IS NULL
         ${
           idleTimeoutMinutes > 0
             ? 'AND (s.last_seen_at IS NULL OR s.last_seen_at > UTC_TIMESTAMP() - INTERVAL ? MINUTE)'
@@ -306,6 +307,7 @@ export async function authenticateAdmin(
     `SELECT id, username, password_hash, role, is_active, failed_login_count, locked_until
        FROM administrators
       WHERE username = ?
+        AND deleted_at IS NULL
       LIMIT 1`,
     [username]
   )

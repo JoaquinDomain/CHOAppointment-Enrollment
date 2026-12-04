@@ -27,5 +27,6 @@ export interface AdminUserRepository {
   countActiveSuperAdmins(): Promise<number>
   create(input: AdminUserCreateInput, audit: AdminUserAuditContext): Promise<AdminUser>
   update(id: string, input: AdminUserUpdateInput, audit: AdminUserAuditContext): Promise<AdminUser>
+  delete(id: string, reason: string, audit: AdminUserAuditContext): Promise<AdminUser>
   listAudit(limit: number): Promise<AdminAuditEntry[]>
 }

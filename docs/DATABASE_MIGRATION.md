@@ -57,6 +57,7 @@ Current history:
 | `0001` | `0001_initial_schema.sql` | Tables, foreign keys, indexes, service seed |
 | `0002` | `0002_query_indexes.sql` | Duplicate-check, facility, and status indexes |
 | `0003` | `0003_admin_rbac.sql` | `administrators.display_name` and `idx_administrators_role_active` |
+| `0004` | `0004_superadmin_record_deletion.sql` | Soft-deletion/anonymisation columns and indexes for patients and administrators |
 
 ---
 
@@ -146,7 +147,9 @@ The old schema already contains the tables. The new baseline is written with
 3. It applies `0002_query_indexes.sql`; indexes are added only if absent.
 4. It applies `0003_admin_rbac.sql`; the `display_name` column and RBAC index
    are added only if absent.
-5. It records all applied versions.
+5. It applies `0004_superadmin_record_deletion.sql`; the deletion columns,
+   indexes, and patient deletion foreign key are added only if absent.
+6. It records all applied versions.
 
 Always take a verified backup before the first run against a database that
 contains real records.

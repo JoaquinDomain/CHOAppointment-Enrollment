@@ -297,18 +297,25 @@ export async function checkRequiredTables(): Promise<string[]> {
 
 const REQUIRED_COLUMNS = [
   { table: 'administrators', column: 'display_name' },
+  { table: 'administrators', column: 'deleted_at' },
+  { table: 'administrators', column: 'deleted_by' },
+  { table: 'administrators', column: 'deletion_reason' },
+  { table: 'patients', column: 'deleted_at' },
+  { table: 'patients', column: 'deleted_by' },
+  { table: 'patients', column: 'deletion_reason' },
 ] as const
 
 const REQUIRED_INDEXES = [
   { table: 'administrators', index: 'idx_administrators_role_active' },
+  { table: 'administrators', index: 'idx_administrators_deleted_at' },
+  { table: 'patients', index: 'idx_patients_deleted_at' },
 ] as const
 
 /**
- * Verifies that the RBAC columns and indexes added by migration 0003 exist.
+ * Verifies the columns and indexes added by migrations 0003 and 0004.
  *
- * The administrator management code queries administrators.display_name and
- * relies on the (role, is_active) index for its super-admin guard reads, so a
- * deployment that skipped the migration must fail fast instead of surfacing
+ * The administrator management and deletion code queries these fields, so a
+ * deployment that skipped a migration must fail fast instead of surfacing
  * confusing runtime errors.
  */
 export async function checkRequiredSchema(): Promise<string[]> {

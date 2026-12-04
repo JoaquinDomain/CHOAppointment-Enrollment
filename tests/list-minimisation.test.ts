@@ -18,6 +18,7 @@ import { MySqlAppointmentRepository } from '@/server/appointments/mysql-appointm
 
 const LIST_ROW = {
   id: 99,
+  patient_id: 7,
   public_id: '5a9f7c2e-6b6a-4c5d-9f24-3d2b1a0c9e88',
   appointment_date: '2026-11-12',
   appointment_time: null,
@@ -68,6 +69,7 @@ describe('administrator list response minimisation', () => {
     })
 
     const [sql] = dbQuery.mock.calls[0] as [string]
+    expect(sql).toContain('p.deleted_at IS NULL')
     expect(sql).not.toContain('residential_address')
     expect(sql).not.toContain('contact_number')
     expect(sql).not.toContain('philhealth_number')
@@ -86,6 +88,7 @@ describe('administrator list response minimisation', () => {
     })
 
     expect(rows[0].public_id).toBe(LIST_ROW.public_id)
+    expect(rows[0].patient_id).toBe('7')
     expect(rows[0].full_name).toBe(LIST_ROW.full_name)
     expect(rows[0].service_name).toBe(LIST_ROW.service_name)
     expect(rows[0].age).toBeGreaterThan(0)

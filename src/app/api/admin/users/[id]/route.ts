@@ -50,3 +50,32 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
     return errorResponse(error, { requestId, route })
   }
 }
+
+export async function DELETE(request: NextRequest, context: RouteContext): Promise<Response> {
+  const requestId = getRequestId(request)
+  const route = 'DELETE /api/admin/users/[id]'
+
+  try {
+    assertTrustedOrigin(request)
+    const session = await requireAdminSession()
+    requireAdminRole(session, ['superadmin'])
+    assertCsrfToken(request)
+    const ip = getClientIp(request)
+    await consumeRateLimit('admin.users.delete', String(session.adminId), 10, 60)
+
+    const body = await readJsonBody(request, 4 * 1024)
+    const { id } = await context.params
+
+    const user = await getAdminUserService().delete(id, body, {
+      adminId: session.adminId,
+      username: session.username,
+      ip,
+      userAgent: getUserAgent(request),
+      requestId,
+    })
+
+    return jsonResponse({ deleted: true, user })
+  } catch (error) {
+    return errorResponse(error, { requestId, route })
+  }
+}

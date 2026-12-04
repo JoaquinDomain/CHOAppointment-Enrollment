@@ -242,6 +242,7 @@ describe('administrator service', () => {
       create: vi.fn(async () => adminUser()),
       update: vi.fn(),
       listAudit: vi.fn(),
+      delete: vi.fn(),
     }
 
     await new AdminUserService(repository).create(
@@ -273,6 +274,7 @@ describe('administrator service', () => {
       create: vi.fn(),
       update: vi.fn(),
       listAudit: vi.fn(),
+      delete: vi.fn(),
     }
 
     await expect(
@@ -289,6 +291,7 @@ describe('administrator service', () => {
       create: vi.fn(),
       update: vi.fn(async () => adminUser()),
       listAudit: vi.fn(),
+      delete: vi.fn(),
     }
 
     await new AdminUserService(repository).update('2', { is_active: false }, AUDIT)

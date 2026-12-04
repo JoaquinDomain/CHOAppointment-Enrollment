@@ -102,4 +102,18 @@ describe('migration files', () => {
       expect(source).toMatch(/information_schema\.statistics/i)
     }
   })
+
+  it('adds guarded soft-deletion fields and indexes', () => {
+    const sql = read('0004_superadmin_record_deletion.sql')
+
+    expect(sql).toMatch(/ADD COLUMN deleted_at DATETIME\(6\) NULL/i)
+    expect(sql).toMatch(/ADD COLUMN deletion_reason VARCHAR\(500\) NULL/i)
+    expect(sql).toMatch(/ADD COLUMN deleted_by BIGINT UNSIGNED NULL/i)
+    expect(sql).toMatch(/ADD INDEX idx_patients_deleted_at \(deleted_at\)/i)
+    expect(sql).toMatch(/ADD INDEX idx_administrators_deleted_at \(deleted_at\)/i)
+    expect(sql).toMatch(/information_schema\.columns/i)
+    expect(sql).toMatch(/information_schema\.statistics/i)
+    expect(sql).toMatch(/PREPARE stmt FROM @ddl/i)
+    expect(sql).toMatch(/fk_patients_deleted_by/i)
+  })
 })

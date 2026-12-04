@@ -32,6 +32,7 @@ import type { NormalizedAppointmentInput } from './appointment.validation'
 
 interface AppointmentRow extends RowDataPacket {
   id: string | number
+  patient_id: string | number
   public_id: string
   appointment_date: string
   appointment_time: string | null
@@ -75,6 +76,7 @@ interface AppointmentRow extends RowDataPacket {
  */
 interface AppointmentListRow extends RowDataPacket {
   id: string | number
+  patient_id: string | number
   public_id: string
   appointment_date: string
   appointment_time: string | null
@@ -113,7 +115,7 @@ interface AvailabilityRow extends RowDataPacket {
 }
 
 const DETAIL_SELECT = `
-  SELECT a.id, a.public_id, a.appointment_date, a.appointment_time, a.service_id,
+  SELECT a.id, a.patient_id, a.public_id, a.appointment_date, a.appointment_time, a.service_id,
          s.name AS service_name, a.consulting_facility, a.status, a.notes,
          a.created_at, a.updated_at,
          p.full_name, p.first_name, p.middle_name, p.last_name, p.suffix,
@@ -128,7 +130,7 @@ const DETAIL_SELECT = `
 `
 
 const LIST_SELECT = `
-  SELECT a.id, a.public_id, a.appointment_date, a.appointment_time, a.service_id,
+  SELECT a.id, a.patient_id, a.public_id, a.appointment_date, a.appointment_time, a.service_id,
          s.name AS service_name, a.consulting_facility, a.status, a.created_at,
          p.full_name, p.birthdate, p.yakap_registered
     FROM appointments a
@@ -159,6 +161,7 @@ function mapAdminAppointment(row: AppointmentRow | AppointmentListRow): AdminApp
   return {
     ...mapSummary(row),
     id: String(row.id),
+    patient_id: String(row.patient_id),
     age: calculateAge(row.birthdate, todayInManila()),
     yakap_registered: row.yakap_registered === 1,
   }
@@ -357,7 +360,7 @@ export class MySqlAppointmentRepository implements AppointmentRepository {
 
       const rows = await executeOn<AppointmentRow[]>(
         connection,
-        `${DETAIL_SELECT} WHERE a.id = ? LIMIT 1`,
+        `${DETAIL_SELECT} WHERE a.id = ? AND p.deleted_at IS NULL LIMIT 1`,
         [appointmentId]
       )
       if (!rows[0]) {
@@ -368,7 +371,7 @@ export class MySqlAppointmentRepository implements AppointmentRepository {
   }
 
   async listForAdmin(filters: AdminListFilters): Promise<AdminAppointment[]> {
-    const conditions: string[] = []
+    const conditions: string[] = ['p.deleted_at IS NULL']
     const params: unknown[] = []
 
     if (filters.search) {
@@ -407,7 +410,7 @@ export class MySqlAppointmentRepository implements AppointmentRepository {
   async getAdminDetail(id: string): Promise<AdminAppointmentDetail | null> {
     if (!isNumericId(id)) return null
     const rows = await dbQuery<AppointmentRow[]>(
-      `${DETAIL_SELECT} WHERE a.id = ? LIMIT 1`,
+      `${DETAIL_SELECT} WHERE a.id = ? AND p.deleted_at IS NULL LIMIT 1`,
       [Number(id)]
     )
     return rows[0] ? mapDetail(rows[0]) : null
@@ -416,7 +419,7 @@ export class MySqlAppointmentRepository implements AppointmentRepository {
   async getAdminDetailByPublicId(publicId: string): Promise<AdminAppointmentDetail | null> {
     if (!/^[A-Za-z0-9-]{8,64}$/.test(publicId)) return null
     const rows = await dbQuery<AppointmentRow[]>(
-      `${DETAIL_SELECT} WHERE a.public_id = ? LIMIT 1`,
+      `${DETAIL_SELECT} WHERE a.public_id = ? AND p.deleted_at IS NULL LIMIT 1`,
       [publicId]
     )
     return rows[0] ? mapDetail(rows[0]) : null
@@ -425,7 +428,7 @@ export class MySqlAppointmentRepository implements AppointmentRepository {
   async getByPublicId(publicId: string): Promise<PublicAppointmentStatus | null> {
     if (!/^[A-Za-z0-9-]{8,64}$/.test(publicId)) return null
     const rows = await dbQuery<AppointmentRow[]>(
-      `${DETAIL_SELECT} WHERE a.public_id = ? LIMIT 1`,
+      `${DETAIL_SELECT} WHERE a.public_id = ? AND p.deleted_at IS NULL LIMIT 1`,
       [publicId]
     )
     const row = rows[0]

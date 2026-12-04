@@ -27,6 +27,7 @@ import AdminDashboard from '@/components/AdminDashboard'
 
 const LIST_ROW = {
   id: '1',
+  patient_id: '7',
   public_id: 'pub-1',
   full_name: 'Juan Dela Cruz',
   appointment_date: '2026-11-27',
@@ -143,5 +144,45 @@ describe('admin appointment details', () => {
     expect(panel?.textContent).toContain('09171234567')
     expect(scrollIntoView).toHaveBeenCalled()
     expect(document.activeElement).toBe(panel)
+  })
+
+  it('does not show the patient deletion action to a regular administrator', async () => {
+    act(() => {
+      root?.render(
+        createElement(AdminDashboard, { adminUsername: 'staff', adminRole: 'admin' })
+      )
+    })
+    await flush()
+
+    expect(
+      container.querySelector('[aria-label="Delete patient record for Juan Dela Cruz"]')
+    ).toBeNull()
+  })
+
+  it('opens the reason dialog for a super administrator and focuses the reason', async () => {
+    act(() => {
+      root?.render(
+        createElement(AdminDashboard, { adminUsername: 'cho.super', adminRole: 'superadmin' })
+      )
+    })
+    await flush()
+
+    const deleteButton = container.querySelector(
+      '[aria-label="Delete patient record for Juan Dela Cruz"]'
+    ) as HTMLButtonElement | null
+    expect(deleteButton).not.toBeNull()
+
+    await click(deleteButton as HTMLButtonElement)
+
+    const dialog = container.querySelector('[role="dialog"][aria-labelledby="delete-patient-title"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog?.textContent).toContain('Juan Dela Cruz')
+    expect(dialog?.textContent).toContain('appointments, consent records')
+    expect(document.activeElement).toBe(container.querySelector('#delete-patient-reason'))
+    expect(container.querySelector('#delete-patient-confirmation')).not.toBeNull()
+    const submit = Array.from(dialog?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Delete patient record')
+    ) as HTMLButtonElement | undefined
+    expect(submit?.disabled).toBe(true)
   })
 })

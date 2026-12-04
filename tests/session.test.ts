@@ -26,6 +26,7 @@ vi.mock('next/headers', () => ({
 
 import {
   assertCsrfToken,
+  authenticateAdmin,
   getAdminSession,
   requireAdminSession,
   revokeAdminSession,
@@ -90,6 +91,22 @@ describe('administrator session validation', () => {
     expect(sql).toContain('s.revoked_at IS NULL')
     expect(sql).toContain('s.expires_at > UTC_TIMESTAMP()')
     expect(sql).toContain('a.is_active = 1')
+    expect(sql).toContain('a.deleted_at IS NULL')
+  })
+
+  it('does not authenticate a deleted administrator', async () => {
+    dbQuery.mockResolvedValue([])
+
+    await expect(
+      authenticateAdmin('deleted.admin', 'irrelevant-password', {
+        ip: '203.0.113.10',
+        userAgent: 'vitest',
+        requestId: 'req-deleted-login',
+      })
+    ).rejects.toBeInstanceOf(UnauthorizedError)
+
+    const [sql] = dbQuery.mock.calls[0] as [string]
+    expect(sql).toContain('deleted_at IS NULL')
   })
 
   it('enforces the optional idle timeout', async () => {

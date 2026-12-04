@@ -60,6 +60,7 @@ export interface AppointmentSummary {
 
 export interface AdminAppointment extends AppointmentSummary {
   id: string
+  patient_id: string
   age: number
   contact_number?: string
   residential_address?: string

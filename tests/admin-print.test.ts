@@ -6,6 +6,7 @@ import type { AdminAppointmentDetail } from '@/types/appointment'
 
 const DETAIL: AdminAppointmentDetail = {
   id: '42',
+  patient_id: '17',
   public_id: '5a9f7c2e-6b6a-4c5d-9f24-3d2b1a0c9e88',
   full_name: 'Maria Cruz Santos Jr.',
   first_name: 'Maria',

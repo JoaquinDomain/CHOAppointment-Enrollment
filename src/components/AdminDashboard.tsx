@@ -12,6 +12,7 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  Trash2,
   XCircle,
 } from 'lucide-react'
 import { Html5QrcodeScanner } from 'html5-qrcode'
@@ -119,7 +120,14 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
   const [showServiceManager, setShowServiceManager] = useState(false)
   const [scannerError, setScannerError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [actionNotice, setActionNotice] = useState<string | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
+  const [deletePatientTarget, setDeletePatientTarget] = useState<AdminAppointment | null>(null)
+  const [deletePatientReason, setDeletePatientReason] = useState('')
+  const [deletePatientConfirmation, setDeletePatientConfirmation] = useState('')
+  const [deletePatientError, setDeletePatientError] = useState<string | null>(null)
+  const [deletingPatient, setDeletingPatient] = useState(false)
+  const deletePatientReasonRef = useRef<HTMLTextAreaElement>(null)
   const scannerRef = useRef<Html5QrcodeScanner | null>(null)
   const scanLockRef = useRef(false)
 
@@ -326,6 +334,90 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
     }
   }
 
+  const openDeletePatient = (appointment: AdminAppointment) => {
+    setDeletePatientTarget(appointment)
+    setDeletePatientReason('')
+    setDeletePatientConfirmation('')
+    setDeletePatientError(null)
+  }
+
+  const closeDeletePatient = () => {
+    if (deletingPatient) return
+    setDeletePatientTarget(null)
+    setDeletePatientReason('')
+    setDeletePatientConfirmation('')
+    setDeletePatientError(null)
+  }
+
+  const performDeletePatient = async () => {
+    if (!deletePatientTarget || deletingPatient) return
+
+    const reason = deletePatientReason.trim()
+    if (reason.length < 5) {
+      setDeletePatientError('Enter a deletion reason of at least 5 characters')
+      return
+    }
+    if (deletePatientConfirmation.trim().toUpperCase() !== 'DELETE') {
+      setDeletePatientError('Type DELETE to confirm this patient record deletion')
+      return
+    }
+
+    const target = deletePatientTarget
+    setDeletingPatient(true)
+    setDeletePatientError(null)
+    try {
+      const response = await adminFetch(`/api/admin/patients/${target.patient_id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      })
+      const payload = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(payload?.error || 'Failed to delete patient record')
+      }
+
+      setAppointments(previous =>
+        previous.filter(appointment => appointment.patient_id !== target.patient_id)
+      )
+      setSelectedAppointment(previous =>
+        previous && previous.patient_id === target.patient_id ? null : previous
+      )
+      setDeletePatientTarget(null)
+      setDeletePatientReason('')
+      setDeletePatientConfirmation('')
+      setDeletePatientError(null)
+      setActionError(null)
+      setActionNotice(
+        `Patient record deleted. ${Number(
+          payload?.appointments_preserved ?? 0
+        )} appointment record(s) were retained for audit and reporting.`
+      )
+    } catch (deleteFailure) {
+      setDeletePatientError(
+        deleteFailure instanceof Error
+          ? deleteFailure.message
+          : 'Failed to delete patient record'
+      )
+    } finally {
+      setDeletingPatient(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!deletePatientTarget) return
+    deletePatientReasonRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !deletingPatient) {
+        setDeletePatientTarget(null)
+        setDeletePatientReason('')
+        setDeletePatientConfirmation('')
+        setDeletePatientError(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [deletePatientTarget, deletingPatient])
+
   const handleLogout = async () => {
     try {
       const csrfToken = getCsrfToken()
@@ -440,6 +532,20 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
           <div className="mb-6 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800 shadow-sm">
             <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0" />
             <span>{actionError}</span>
+          </div>
+        )}
+
+        {actionNotice && (
+          <div role="status" className="mb-6 flex items-start justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800 shadow-sm">
+            <span>{actionNotice}</span>
+            <button
+              type="button"
+              onClick={() => setActionNotice(null)}
+              className="rounded-lg p-1 transition hover:bg-emerald-100"
+              aria-label="Dismiss notification"
+            >
+              <XCircle className="h-4 w-4" />
+            </button>
           </div>
         )}
 
@@ -822,12 +928,25 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
                         {formatDateTime(appointment.created_at ?? '')}
                       </td>
                       <td className="whitespace-nowrap px-3 py-4 text-sm">
-                        <button
-                          onClick={() => void viewDetails(appointment.id)}
-                          className="font-medium text-emerald-800 hover:underline"
-                        >
-                          View details
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => void viewDetails(appointment.id)}
+                            className="font-medium text-emerald-800 hover:underline"
+                          >
+                            View details
+                          </button>
+                          {adminRole === 'superadmin' && appointment.patient_id ? (
+                            <button
+                              type="button"
+                              onClick={() => openDeletePatient(appointment)}
+                              className="rounded-md p-1 text-red-700 transition hover:bg-red-50 hover:text-red-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+                              aria-label={`Delete patient record for ${appointment.full_name}`}
+                              title="Delete patient record"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -837,6 +956,139 @@ export default function AdminDashboard({ adminUsername, adminRole }: AdminDashbo
           )}
         </div>
       </div>
+
+      {deletePatientTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-patient-title"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4">
+              <div>
+                <h2
+                  id="delete-patient-title"
+                  className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900"
+                >
+                  <Trash2 className="h-5 w-5 text-red-600" />
+                  Delete patient record
+                </h2>
+                <p className="mt-1 text-xs font-medium text-slate-500">
+                  This anonymises the patient and hides their appointments from normal records.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeDeletePatient}
+                disabled={deletingPatient}
+                className="rounded-lg p-2 transition hover:bg-slate-100 disabled:opacity-50"
+                aria-label="Close delete patient dialog"
+              >
+                <XCircle className="h-5 w-5 text-slate-500" />
+              </button>
+            </div>
+
+            <div className="p-6">
+              {deletePatientError && (
+                <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                  <span>{deletePatientError}</span>
+                </div>
+              )}
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-500">
+                  Patient to delete
+                </p>
+                <p className="mt-1 text-sm font-extrabold text-slate-900">
+                  {deletePatientTarget.full_name}
+                </p>
+                <p className="mt-1 font-mono text-[11px] text-slate-500">
+                  Appointment {deletePatientTarget.public_id}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-slate-600">
+                  {formatDate(deletePatientTarget.appointment_date)} ·{' '}
+                  {deletePatientTarget.service_name} · {deletePatientTarget.consulting_facility}
+                </p>
+              </div>
+
+              <div className="mt-4">
+                <label htmlFor="delete-patient-reason" className="cho-label">
+                  Deletion reason <span className="text-red-600">*</span>
+                </label>
+                <textarea
+                  id="delete-patient-reason"
+                  required
+                  minLength={5}
+                  maxLength={500}
+                  rows={3}
+                  value={deletePatientReason}
+                  onChange={event => setDeletePatientReason(event.target.value)}
+                  ref={deletePatientReasonRef}
+                  className="cho-input resize-y"
+                  placeholder="Explain why this patient record is being deleted"
+                />
+              </div>
+
+              <div className="mt-4">
+                <label htmlFor="delete-patient-confirmation" className="cho-label">
+                  Type <span className="font-mono font-extrabold text-red-700">DELETE</span> to confirm{' '}
+                  <span className="text-red-600">*</span>
+                </label>
+                <input
+                  id="delete-patient-confirmation"
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={deletePatientConfirmation}
+                  onChange={event => setDeletePatientConfirmation(event.target.value)}
+                  className="cho-input font-mono uppercase tracking-[0.12em]"
+                  placeholder="DELETE"
+                  aria-describedby="delete-patient-confirmation-help"
+                />
+                <p
+                  id="delete-patient-confirmation-help"
+                  className="mt-1 text-[11px] font-medium text-slate-500"
+                >
+                  This second confirmation prevents an accidental click from deleting a patient.
+                </p>
+              </div>
+
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium leading-relaxed text-amber-900">
+                Personal identifiers will be replaced with anonymised values. Existing
+                appointments, consent records, status history, and audit records are retained for
+                reporting and legal obligations. The record will no longer appear in patient
+                searches, and this action cannot be undone from this application.
+              </div>
+
+              <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeDeletePatient}
+                  disabled={deletingPatient}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void performDeletePatient()}
+                  disabled={
+                    deletingPatient ||
+                    deletePatientReason.trim().length < 5 ||
+                    deletePatientConfirmation.trim().toUpperCase() !== 'DELETE'
+                  }
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {deletingPatient ? 'Deleting…' : 'Delete patient record'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showQRPoster && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
